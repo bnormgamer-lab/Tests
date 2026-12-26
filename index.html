@@ -140,6 +140,10 @@
             <select id="shader-mode" aria-label="Shader rendering">
                 <option>Interpreter</option><option>Compiled</option>
             </select>
+            <select id="arithmetic" aria-label="Pixel arithmetic">
+                <option>Precise</option><option>Standard</option>
+            </select>
+            <button id="ordinary" disabled>View ordinary</button>
             <button id="stop-render">Stop rendering</button>
             <button id="one-frame" disabled>One frame</button>
             <select id="resolution" aria-label="Render resolution">
@@ -560,6 +564,7 @@ Visual(
                 return;
             }
             preview.set_compiled(mode.value === 'Compiled');
+            selectArithmetic();
             statusEl.textContent = 'GPU initialized — SDF pipeline active';
             if (revision === 0) {
                 const firstKey = entries.keys().next().value;
@@ -620,30 +625,93 @@ Visual(
         });
 
         let nextStatus = 0;
+
+        const arithmetic = document.getElementById('arithmetic');
+        const ordinary = document.getElementById('ordinary');
+        function selectArithmetic() {
+            singleFrame = false;
+            renderDirty = true;
+            preview?.set_native(arithmetic.value === 'Standard');
+        }
+        arithmetic.addEventListener('change', selectArithmetic);
+        ordinary.addEventListener('click', () => {
+            if (!preview || !accepted) return;
+            singleFrame = false;
+            try {
+                preview.set_ordinary(!JSON.parse(preview.render_status()).ordinary);
+                renderDirty = true;
+                nextStatus = 0;
+            } catch (error) {
+                problem('Cannot reopen the accepted scene — ' + error);
+            }
+        });
+
+        function ms(n) {
+            return Number.isFinite(n) && n >= 0 ? n.toFixed(2) + ' ms' : '—';
+        }
+        function passTime(sample) {
+            if (!sample) return 'GPU pass pending';
+            if (Number.isFinite(sample.passNs)) return 'GPU pass ' + (sample.passNs / 1e6).toFixed(3) + ' ms';
+            return 'GPU pass · ' + sample.passStatus;
+        }
+        function summary(data) {
+            ordinary.disabled = !accepted;
+            ordinary.textContent = data.ordinary ? 'Return to comparison' : 'View ordinary';
+            arithmetic.disabled = mode.disabled = data.ordinary;
+            const last = data.last;
+            const requested = data.ordinary ? 'Ordinary · unmeasured' :
+                data.mode + ' · ' + data.arithmetic;
+            const info = [
+                data.backend + ' · ' + canvas.width + '×' + canvas.height + ' · ' + data.scene,
+                'Requested ' + requested + ' · ' + data.stage,
+                last ? 'Verified #' + last.frame + ' · ' + last.mode + ' ' + (last.arithmetic || '') +
+                    ' · ' + last.uses + ' Shader fills' + (data.stale ? ' · previous pixels' : '') : 'No verified frame',
+            ];
+            if (last && last.scene !== data.scene) info.push('Previous scene ' + last.scene);
+            if (data.error) info.push(data.error + ' · Canvas may be stale. Retry with One frame or use View ordinary.');
+            if (data.ordinary) {
+                info.push('Original renderer. Return to comparison to measure.');
+            } else {
+                const samples = data[(data.arithmetic === 'Standard' ? 'Standard' : '') + data.mode];
+                const sample = samples?.latest;
+                if (sample) info.push('#' + sample.frame + ' · ' + passTime(sample) + ' · completion ' + ms(sample.drawMs));
+                if (Number.isFinite(data.fps)) info.push(data.fps.toFixed(1) + ' warm fps');
+                info.push('Precise uses reference arithmetic. Standard uses native GPU arithmetic.');
+                info.push('Both interpreter modes use direct operands.');
+                if (stopped) info.push('Choose a mode, then tap One frame. The picture stays frozen.');
+            }
+            return info.join('\n');
+        }
+
         function metrics(data) {
-            const ms = n => Number.isFinite(n) ? n.toFixed(2) : '—';
             const v = data.validation;
-            const lines = [v
-                ? `Validation ${ms(v.ms)} ms · Shader trials ${ms(v.trialMs)} ms (${v.trials - v.hits} new, ${v.hits} hits)`
-                : 'Validation unavailable'];
-            for (const name of ['Interpreter', 'Compiled']) {
-                const samples = data[name];
-                if (!samples) { lines.push(name + ' · no verified frame'); continue; }
-                const {first, latest} = samples;
-                const kind = name === 'Compiled' || !first.uses ? 'ordinary' : 'interpreter';
-                const parts = [
-                    `${name} · first #${first.frame}`,
-                    `Pixel compilation ${ms(first.pixelMs)} (${first.pixels} new) · source ${ms(first.generationMs)} (${first.generated} new)`,
-                    `Module ${ms(first.moduleMs)} · pipeline ${ms(first.pipelineMs)} · checked ${ms(first.checkedMs)}`,
-                    `${first.variants} new pipelines (${first.dedicated} dedicated, ${first.variants - first.dedicated} ${kind}) · ${first.reused} hits`,
-                    `Longest synchronous preparation ${ms(first.longestMs)} · first draw ${ms(first.drawMs)} · request ${ms(first.requestMs)}`,
-                    `Latest #${latest.frame} · ${latest.variants} new pipelines · ${latest.reused} hits · checked ${ms(latest.checkedMs)} · draw ${ms(latest.drawMs)} · request ${ms(latest.requestMs)}`
-                ];
-                lines.push(parts.join('\n'));
+            if (data.ordinary) return 'Ordinary preview · no comparison measurements.';
+            const lines = [v ? 'Validation ' + ms(v.ms) + ' · Shader trials ' + ms(v.trialMs) +
+                ' (' + (v.trials - v.hits) + ' new, ' + v.hits + ' hits)' : 'Validation unavailable'];
+            for (const prefix of ['', 'Standard']) {
+                for (const name of ['Interpreter', 'Compiled']) {
+                    const samples = data[prefix + name];
+                    const label = name + ' · ' + (prefix || 'Precise');
+                    if (!samples) { lines.push(label + ' · no verified frame'); continue; }
+                    const {first, latest} = samples;
+                    lines.push([
+                        label + ' · #' + latest.frame + ' · ' + latest.uses + ' fills · ' + latest.programs + ' programs',
+                        passTime(latest) + ' · completion ' + ms(latest.drawMs) + ' · request ' + ms(latest.requestMs),
+                        'First #' + first.frame + ' · pixel compilation ' + ms(first.pixelMs) + ' (' + first.pixels + ' new)',
+                        'Source ' + ms(first.generationMs) + ' (' + first.generated + ' new)',
+                        'Module ' + ms(first.moduleMs) + ' · pipeline ' + ms(first.pipelineMs),
+                        'Checked ' + ms(first.checkedMs) + ' · longest synchronous call ' + ms(first.longestMs),
+                        first.variants + ' new pipelines · ' + first.dedicated + ' dedicated · ' + first.reused + ' hits',
+                        'First completion ' + ms(first.drawMs) + ' · request ' + ms(first.requestMs),
+                        'Latest ' + latest.variants + ' new pipelines · ' + latest.reused + ' hits · checked ' + ms(latest.checkedMs)
+                    ].join('\n'));
+                }
             }
             const a = data.attempt;
-            if (a) lines.push(`Unverified draw #${a.frame} · waited ${ms(a.waitMs)}
-Source ${ms(a.generationMs)} · module ${ms(a.moduleMs)} · pipeline ${ms(a.pipelineMs)} · checked ${ms(a.checkedMs)} · ${a.variants} new pipelines`);
+            if (a) lines.push('Unverified #' + a.frame + ' · waited ' + ms(a.waitMs) +
+                ' · source ' + ms(a.generationMs) + ' · module ' + ms(a.moduleMs) +
+                ' · pipeline ' + ms(a.pipelineMs) + ' · checked ' + ms(a.checkedMs));
+            lines.push('GPU pass covers colour rendering where a valid device clock is available. Completion includes submission and verification. The browser may use software rendering.');
             return lines.join('\n\n');
         }
 
@@ -659,11 +727,7 @@ Source ${ms(a.generationMs)} · module ${ms(a.moduleMs)} · pipeline ${ms(a.pipe
                     pausedTime = state.time;
                     btnPause.textContent = '▶';
                 }
-                const last = state.last;
-                const actual = last ? `Last #${last.frame} ${last.mode} · ${last.scene} · ${last.uses} fills` : 'No verified frame';
-                const fps = Number.isFinite(state.fps) ? ` · ${state.fps.toFixed(1)} warm fps` : '';
-                const reason = state.error ? ` · ${state.error}. Canvas may be stale or blank. Retry with One frame.` : '';
-                const text = `${state.backend} · ${canvas.width}×${canvas.height} · ${state.scene} · ${state.mode} · ${state.stage}${fps}\n${actual}${reason}`;
+                const text = summary(state);
                 if (comparison.textContent !== text) comparison.textContent = text;
                 comparison.classList.toggle('failed', !!state.error);
                 const details = metrics(state);
