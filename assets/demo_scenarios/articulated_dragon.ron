@@ -1,5 +1,5 @@
 [Visual(
-    id: "demo:dragon_left_wing",
+    id: "demo:visual:dragon_left_wing",
     visual: [
         Circle(radius: 4.0, fill: "#2d8b65"),
 
@@ -26,7 +26,7 @@
 
         Visual(
             offset: (-38.0, -3.0),
-            pivot: (-38.0, -3.0),
+            pivot: (0.0, 0.0),
             rotation: E("-0.34 + 0.32 * sin(self.time * 6.4 + 0.8)"),
             visual: [
                 RoundedRect(
@@ -51,7 +51,7 @@
 ),
 
 Visual(
-    id: "demo:dragon_right_wing",
+    id: "demo:visual:dragon_right_wing",
     visual: [
         Circle(radius: 4.0, fill: "#2d8b65"),
 
@@ -78,7 +78,7 @@ Visual(
 
         Visual(
             offset: (38.0, -3.0),
-            pivot: (38.0, -3.0),
+            pivot: (0.0, 0.0),
             rotation: E("0.34 - 0.32 * sin(self.time * 6.4 + 0.8)"),
             visual: [
                 RoundedRect(
@@ -103,7 +103,7 @@ Visual(
 ),
 
 Visual(
-    id: "demo:dragon_fore_leg",
+    id: "demo:visual:dragon_fore_leg",
     visual: [
         Visual(
             offset: (0.0, -1.0),
@@ -144,7 +144,7 @@ Visual(
 ),
 
 Visual(
-    id: "demo:dragon_hind_leg",
+    id: "demo:visual:dragon_hind_leg",
     visual: [
         Visual(
             offset: (0.0, -1.0),
@@ -185,7 +185,7 @@ Visual(
 ),
 
 Visual(
-    id: "demo:dragon_head",
+    id: "demo:visual:dragon_head",
     visual: [
         RoundedRect(
             width: 30.0, height: 17.0, radius: 7.0,
@@ -295,7 +295,7 @@ Visual(
 ),
 
 Visual(
-    id: "demo:articulated_dragon_masterpiece",
+    id: "demo:visual:articulated_dragon_masterpiece",
     visual: [
         Ellipse(
             rx: 82.0, ry: 14.0,
@@ -321,7 +321,7 @@ Visual(
                             offset: (-6.0, -14.0),
                             pivot: (0.0, 0.0),
                             rotation: E("0.96 - 1.02 * sin(self.time * 6.4)"),
-                            visual: "demo:dragon_right_wing",
+                            visual: "demo:visual:dragon_right_wing",
                         ),
 
                         Visual(
@@ -384,13 +384,13 @@ Visual(
                             offset: (-22.0, 4.0),
                             pivot: (0.0, 0.0),
                             rotation: E("-0.01 + 0.02 * sin(self.time * 6.4 + 1.1)"),
-                            visual: "demo:dragon_hind_leg",
+                            visual: "demo:visual:dragon_hind_leg",
                         ),
                         Visual(
                             offset: (16.0, 4.0),
                             pivot: (0.0, 0.0),
                             rotation: E("0.02 + 0.02 * sin(self.time * 6.4 + 0.1)"),
-                            visual: "demo:dragon_fore_leg",
+                            visual: "demo:visual:dragon_fore_leg",
                         ),
 
                         RoundedRect(
@@ -427,7 +427,7 @@ Visual(
                             offset: (0.0, -14.0),
                             pivot: (0.0, 0.0),
                             rotation: E("-0.96 + 1.02 * sin(self.time * 6.4)"),
-                            visual: "demo:dragon_left_wing",
+                            visual: "demo:visual:dragon_left_wing",
                         ),
 
                         Visual(
@@ -464,7 +464,7 @@ Visual(
                                             ),
                                             pivot: (0.0, 0.0),
                                             rotation: E("0.11 + 0.19 * sin(self.time * 3.7 + 1.4)"),
-                                            visual: "demo:dragon_head",
+                                            visual: "demo:visual:dragon_head",
                                         ),
                                     ],
                                 ),

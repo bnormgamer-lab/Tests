@@ -1,0 +1,58 @@
+[Visual(
+    id: "demo:visual:level1",
+    visual: [
+        Visual(
+            instances: N(E("20+10*sin(self.time)"), max: 30),
+            offset: (
+                E("cos(node.fraction * 6.283185) * 22.0"),
+                E("sin(node.fraction * 6.283185) * 22.0"),
+            ),
+            rotation: E("self.time * 2.283185 + node.fraction"),
+            visual: [
+                Rect(
+                    width: E("1.0 + hash(node.seed, 0.0) * 5.0"),
+                    height: E("1.0 + hash(node.seed, 1.0) * 5.0"),
+                    fill: Color(
+                        r: E("0.35 + hash(node.seed, 2.0) * 0.9"),
+                        g: E("0.25 + hash(node.seed, 3.0) * 0.1"),
+                        b: E("0.4 + hash(node.seed, 4.0) * 0.15"),
+                        a: 1.0,
+                    ),
+                ),
+            ],
+        ),
+    ],
+),
+Visual(
+    id: "demo:visual:level2",
+    visual: [
+        Visual(
+            instances: N(E("20+10*sin(self.time)"), max: 30),
+            depth_offset: E("sin(node.fraction * 6.283185) * 22.0"),
+            offset: (
+                E("cos(node.fraction * 6.283185) * 22.0"),
+                E("sin(node.fraction * 6.283185) * 22.0"),
+            ),
+            rotation: E("self.time * 2.283185 + node.fraction"),
+            visual: [
+                "demo:visual:level1",
+            ],
+        ),
+    ],
+),
+Visual(
+    id: "demo:visual:a_instance_spiral",
+    visual: [
+        Visual(
+            instances: N(E("20+10*sin(self.time)"), max: 30),
+            offset: (
+                E("cos(node.fraction * 6.283185) * 100.0"),
+                E("sin(node.fraction * 6.283185) * 100.0"),
+            ),
+            rotation: E("self.time * 5.283185 * sin(self.time * 0.01) + node.fraction"),
+            visual: [
+                "demo:visual:level2",
+            ],
+        ),
+    ],
+)]

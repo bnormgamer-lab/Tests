@@ -1,0 +1,61 @@
+// Solar Flare   |   Shader edition for the Towers catalog
+// Camera  900 x 482   |   Centre (0, 0)   |   4 s loop
+// The projectile travels right. Its centre of impact is (219, 0).
+[
+    Shader(id: "tidal:shader:ember_fire", body: [
+        Let("x", E("pixel.uv_x*1.0869565-0.49")),
+        Let("y", E("pixel.uv_y*0.5797101")),
+        Let("t", E("(1.57079633*node.time)")),
+        // A vortex around the core gradually opens into parallel streamlines.
+        Let("u", E("5.123*x+4.6/(1+7*x*x+19*y*y)+t*2.54647909")),
+        Let("v", E("9.91*y+0.25*sin(9*x+3*t)+0.22*sin(39*y+11*x+4*t)")),
+        Let("ix", E("mod(floor(u),16)")),
+        Let("j", E("mod(ix+1,16)")),
+        Let("iy", E("floor(v)")),
+        Let("fx", E("smoothstep(0,1,fract(u))")),
+        Let("fy", E("smoothstep(0,1,fract(v))")),
+        Let("n", E("0.61*mix(mix(hash(ix,iy),hash(j,iy),fx),mix(hash(ix,iy+1),hash(j,iy+1),fx),fy)")),
+        Let("u", E("u*2.0")),
+        Let("v", E("v*2.09")),
+        Let("ix", E("mod(floor(u),32)")),
+        Let("j", E("mod(ix+1,32)")),
+        Let("iy", E("floor(v)")),
+        Let("fx", E("smoothstep(0,1,fract(u))")),
+        Let("fy", E("smoothstep(0,1,fract(v))")),
+        Let("n", E("n+0.32330000000000003*mix(mix(hash(ix,iy),hash(j,iy),fx),mix(hash(ix,iy+1),hash(j,iy+1),fx),fy)")),
+        Let("u", E("u*2.0")),
+        Let("v", E("v*2.09")),
+        Let("ix", E("mod(floor(u),64)")),
+        Let("j", E("mod(ix+1,64)")),
+        Let("iy", E("floor(v)")),
+        Let("fx", E("smoothstep(0,1,fract(u))")),
+        Let("fy", E("smoothstep(0,1,fract(v))")),
+        Let("n", E("n+0.17134900000000003*mix(mix(hash(ix,iy),hash(j,iy),fx),mix(hash(ix,iy+1),hash(j,iy+1),fx),fy)")),
+        Let("v", E("abs(y-x*(0.0611*sin(9*x+4*t)+0.05915*cos(4*x+3*t)))")),
+        Let("j", E("sin(17*v+4*x+0.69*sin(29*x+t*5))")),
+        Let("fx", E("clamp(1.201+0.76*x)")),
+        Let("u", E("smoothstep(0.02,-0.16,x)")),
+        Let("iy", E("(1.167-4.7*v+1.73*(n-0.6)+0.13*j)*fx*u")),
+        // A luminous centre and a torn shock edge.
+        Let("ix", E("sqrt(x*x+y*y)")),
+        Let("q", E("abs(ix-0.178+0.113*(n-0.61))")),
+        Let("iy", E("max(iy,0.34*clamp(1-2.4*ix)+smoothstep(0.32,0.041,ix)*0.68+1.11*(n-0.61)*smoothstep(0.38,0.16,ix))")),
+        Let("iy", E("iy+0.43*smoothstep(0.048,0.006,q)+0.47*smoothstep(0.189,0.02,ix)")),
+        Let("iy", E("iy+0.58*smoothstep(0.021,0,abs(ix-0.203+0.056*(n-0.55)))*smoothstep(-0.096,0.073,x)")),
+        Let("iy", E("iy+0.26*pow(clamp(1-2.09*ix),2)")),
+        // Little embers moving aft on a second periodic lattice.
+        Let("v", E("y*9")),
+        Let("u", E("x*3.5+3.81971863*t+11.73*sin(4.61*floor(v))")),
+        Let("j", E("hash(mod(floor(u),24),floor(v))")),
+        Let("fx", E("abs(fract(u)-0.5)+abs(fract(v)-0.1-0.77*fract(7*j))*1.6")),
+        Let("iy", E("max(iy,smoothstep(0.101,0,fx)*smoothstep(0.04,-0.16,x)*1.4*j)")),
+        Let("r", E("ramp(iy, [(0, 0.01032982), (0.106, 0.02624122), (0.195, 0.13286832), (0.34, 0.50888132), (0.53, 0.87136712), (0.69, 1), (0.83, 1), (0.95, 1), (1.13, 1), (1.5, 1)])")),
+        Let("g", E("ramp(iy, [(0, 0.00182116), (0.106, 0.00242822), (0.195, 0.00212469), (0.34, 0.00518152), (0.53, 0.03189603), (0.69, 0.20507874), (0.83, 0.75294222), (0.95, 0.93868573), (1.13, 0.98225055), (1.5, 1)])")),
+        Let("b", E("ramp(iy, [(0, 0.02217388), (0.106, 0.06662594), (0.195, 0.03560131), (0.34, 0.00856813), (0.53, 0.00273174), (0.69, 0.00242822), (0.83, 0.02842604), (0.95, 0.32314321), (1.13, 0.77582222), (1.5, 1)])")),
+        Let("a", E("smoothstep(0,0.347,iy)*smoothstep(0.523,0.402,abs(y))*smoothstep(-1.48,-1.23,x)")),
+    ], r: "r", g: "g", b: "b", a: "a"),
+
+    Visual(id: "tidal:visual:ember", visual: [
+        Rect(width: 973.91304348, height: 519.42021739, fill: "tidal:shader:ember_fire"),
+    ]),
+]

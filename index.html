@@ -4,44 +4,53 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Tower Defense — Visual RON Editor</title>
+    <link rel="icon" href="data:,">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { background: #1a1a24; color: #ccc; font-family: monospace; display: flex; height: 100vh; }
         #editor-pane { width: 50%; padding: 16px; display: flex; flex-direction: column; }
-        #render-pane { width: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #12121a; }
+        #render-pane { width: 50%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: auto; background: #12121a; }
         h2 { color: #88aaff; margin-bottom: 8px; font-size: 14px; }
         #editor-container { flex: 1; display: flex; border: 1px solid #444; border-radius: 4px; overflow: hidden; position: relative; }
         #editor-container.has-error { border-color: #ff4444; }
         #line-numbers {
-            width: 44px; padding: 12px 6px 12px 0; text-align: right;
+            position: relative; min-width: 4ch; padding: 12px 6px 12px 6px; text-align: right;
             background: #222; color: #555; font-size: 13px;
             line-height: 1.4; overflow: hidden; user-select: none;
-            border-right: 1px solid #333;
+            border-right: 1px solid #333; flex-shrink: 0;
         }
-        #line-numbers .ln { height: 1.4em; }
-        #line-numbers .ln.error { color: #ff4444; font-weight: bold; background: #3a1a1a; }
+        #line-numbers pre { margin: 0; font: inherit; line-height: inherit; position: relative; z-index: 1; }
+        #line-error-highlight {
+            position: absolute; left: 0; right: 0; height: 1.4em;
+            background: #3a1a1a; display: none; z-index: 0; pointer-events: none;
+        }
+        #ron-input { min-width: 0; overflow: auto; }
         textarea { flex: 1; background: #2a2a3a; color: #eee; border: none; padding: 12px; font-family: monospace; font-size: 13px; line-height: 1.4; resize: none; tab-size: 4; }
         textarea:focus { outline: none; }
         #editor-container:focus-within { border-color: #88aaff; }
         #editor-container.has-error:focus-within { border-color: #ff6666; }
         #warnings { margin-top: 8px; padding: 8px; background: #2a2a1a; border: 1px solid #664400; border-radius: 4px; font-size: 12px; color: #ffaa44; min-height: 40px; max-height: 100px; overflow-y: auto; }
         #warnings:empty::before { content: "No warnings"; color: #555; }
-        #warnings .warn-line { padding: 2px 0; }
-        #warnings .warn-line.is-error { color: #ff4444; }
+        #selection-report, #page-problem { max-height: 96px; overflow: auto; margin-top: 6px; font-size: 12px; }
+        #selection-report { color: #ffaa44; }
+        #selection-report:empty, #page-problem:empty, #flash-warning:empty { display: none; }
+        #flash-warning { margin-top: 6px; padding: 4px 8px; background: #2b2416; border: 1px solid #775522; border-radius: 4px; color: #ffd088; font-size: 12px; max-width: 600px; }
+        .warn-line { padding: 2px 0; }
+        .warn-line.is-error, #page-problem { color: #ff7777; }
         #warnings .warn-line.clickable { cursor: pointer; text-decoration: underline; text-decoration-color: #664400; }
         #warnings .warn-line.clickable:hover { text-decoration-color: currentColor; }
         canvas { border: 1px solid #333; border-radius: 4px; max-width: 100%; touch-action: none; }
         .controls { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         button { background: #3a3a5a; color: #ccc; border: 1px solid #555; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-family: monospace; font-size: 12px; }
         button:hover { background: #4a4a6a; }
-        select { background: #2a2a3a; color: #eee; border: 1px solid #555; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 12px; }
-        select:focus { outline: none; border-color: #88aaff; }
+        select, input[type=text] { background: #2a2a3a; color: #eee; border: 1px solid #555; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 12px; }
+        select:focus, input[type=text]:focus { outline: none; border-color: #88aaff; }
+        #mod-input { width: 120px; }
         #time-display { color: #88aaff; font-size: 12px; margin-top: 4px; }
         #status { color: #aaa; font-size: 12px; margin-top: 4px; }
         .selector-row { margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
         .section-label { color: #666; font-size: 11px; min-width: 60px; }
         .shortcuts { font-size: 11px; color: #444; margin-top: 4px; }
-        .render-controls { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
         /* ── Mobile responsive ─────────────────────────────────────── */
         @media (max-width: 768px) {
             body { flex-direction: column-reverse; height: auto; min-height: 100vh; }
@@ -58,11 +67,16 @@
         .time-controls input[type=range] { flex: 1; }
         .time-controls #time-display { font-size: 12px; color: #888; min-width: 80px; }
         .time-controls select { background: #333; color: #ccc; border: 1px solid #555; border-radius: 4px; padding: 2px 4px; font-size: 12px; }
-        #fields-panel { width: 100%; max-width: 600px; }
+        /* Scroll long lists independently of the preview. Keep a row reachable on short screens. */
+        #fields-panel { width: 100%; max-width: 600px; max-height: 35vh; overflow: auto; }
+        #fields-panel:not(:empty) { min-height: 28px; }
         .field-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
         .field-row label { color: #aaa; font-size: 12px; min-width: 80px; }
         .field-row input[type=range] { flex: 1; }
         .field-row .field-value { color: #88aaff; font-size: 12px; min-width: 40px; text-align: right; }
+        .field-row input[type=number] { width: 64px; color: #ddd; background: #1a1a2e; border: 1px solid #555; }
+        .field-row button { padding: 2px 6px; color: #88cc88; }
+        .field-row button[aria-pressed=true] { color: #ffaa44; }
     </style>
 </head>
 <body>
@@ -75,14 +89,21 @@
             <input type="file" id="file-input" accept=".ron" style="display:none">
         </div>
         <div class="selector-row">
+            <span class="section-label">Mod:</span>
+            <input type="text" id="mod-input" value="demo" spellcheck="false" autocomplete="off" aria-label="Source mod">
             <span class="section-label">Visual ID:</span>
             <select id="id-select"></select>
         </div>
         <div id="editor-container">
-            <div id="line-numbers"></div>
-            <textarea id="ron-input" spellcheck="false"></textarea>
+            <div id="line-numbers" aria-hidden="true">
+                <div id="line-error-highlight"></div>
+                <pre id="line-numbers-text"></pre>
+            </div>
+            <textarea id="ron-input" spellcheck="false" wrap="off"></textarea>
         </div>
-        <div id="warnings"></div>
+        <div id="warnings" aria-live="polite"></div>
+        <div id="selection-report" aria-live="polite"></div>
+        <div id="page-problem" role="alert"></div>
         <div class="controls">
             <button id="btn-compile">Compile (Ctrl+Enter)</button>
             <button id="btn-save">Save RON (Ctrl+S)</button>
@@ -92,6 +113,7 @@
     </div>
     <div id="render-pane">
         <canvas id="gpu" width="600" height="600"></canvas>
+        <div id="flash-warning" role="note" aria-live="polite"></div>
         <div class="time-controls">
             <button id="btn-pause" title="Pause/Play">⏸</button>
             <input type="range" id="time-slider" min="0" max="10" step="0.001" value="0">
@@ -109,21 +131,32 @@
     </div>
 
     <script type="module">
-        import init, { VisualPreview } from './demos-pkg/towers_demos.js';
-
         // ── Application state ───────────────────────────────────────
 
-        const FILES = {};  // filename → RON text
+        const entries = new Map();
+        let activeEntryKey = null;
+        let currentPath = 'demo.ron';
+        let entryIntent = null;
+        let flashWarning = null;
+        let revision = 0;
+        let due = false;
+        let accepted = false;
         let preview = null;
         let playStartTime = performance.now();
         let compileTimer = null;
         let isPaused = false;
         let pausedTime = 0.0;
         let timeRate = 1.0;
+        let lastLineCount = -1;
+        let lastErrorLine = null;
 
         const textarea = document.getElementById('ron-input');
+        const modInput = document.getElementById('mod-input');
         const canvas = document.getElementById('gpu');
         const warningsEl = document.getElementById('warnings');
+        const selectionReport = document.getElementById('selection-report');
+        const pageProblem = document.getElementById('page-problem');
+        const flashWarningEl = document.getElementById('flash-warning');
         const timeDisplay = document.getElementById('time-display');
         const statusEl = document.getElementById('status');
         const btnPause = document.getElementById('btn-pause');
@@ -133,316 +166,392 @@
         const fileSelect = document.getElementById('file-select');
         const idSelect = document.getElementById('id-select');
         const lineNumsEl = document.getElementById('line-numbers');
+        const lineNumsText = document.getElementById('line-numbers-text');
+        const lineErrorHighlight = document.getElementById('line-error-highlight');
         const editorContainer = document.getElementById('editor-container');
 
         const FALLBACK_RON = `// Example: a simple animated visual
 // Load a .ron file or edit this directly, then press Ctrl+Enter
 Visual(
-    id: "example:demo",
+    id: "demo:visual:example",
     visual: [
         // Pulsing circle
-        Circle(radius: 20.0, fill: "#ff4444",
-            scale: Loop(period: 1.0, keys: [(0.0, 0.8), (0.5, 1.2), (1.0, 0.8)])),
+        Visual(
+            scale: (
+                Loop(period: 1.0, keys: [(0.0, 0.8), (0.5, 1.2), (1.0, 0.8)]),
+                Loop(period: 1.0, keys: [(0.0, 0.8), (0.5, 1.2), (1.0, 0.8)]),
+            ),
+            visual: [Circle(radius: 20.0, fill: "#ff4444")],
+        ),
 
         // Orbiting dot
         Circle(radius: 5.0, fill: "#44aaff",
-            offset_x: Loop(period: 2.0, keys: [(0.0, -30.0), (0.5, 0.0), (1.0, 30.0), (1.5, 0.0), (2.0, -30.0)]),
-            offset_y: Loop(period: 2.0, keys: [(0.0, 0.0), (0.5, 30.0), (1.0, 0.0), (1.5, -30.0), (2.0, 0.0)])),
+            offset: (
+                Loop(period: 2.0, keys: [(0.0, -30.0), (0.5, 0.0), (1.0, 30.0), (1.5, 0.0), (2.0, -30.0)]),
+                Loop(period: 2.0, keys: [(0.0, 0.0), (0.5, 30.0), (1.0, 0.0), (1.5, -30.0), (2.0, 0.0)]),
+            ),
+        ),
     ],
 )`;
 
-        // ── Utility ─────────────────────────────────────────────────
+        // ── Helpers & O(1)-DOM line-number gutter ──────────────────
 
-        function escapeHtml(s) {
-            return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        function problem(message) {
+            pageProblem.textContent = message;
         }
 
-        // Parse "RON parse error: 5:12: Expected comma" → { line, col, message }
-        function parseErrorLocation(errorStr) {
-            const match = errorStr.match(/(\d+):(\d+):\s*(.*)/);
-            if (match) {
-                return { line: parseInt(match[1]), col: parseInt(match[2]), message: match[3] };
-            }
-            return null;
+        function setFlashWarning(text) {
+            flashWarning = text || null;
+            flashWarningEl.textContent = flashWarning ? `Note: ${flashWarning}` : '';
         }
 
-        // ── Line numbers ────────────────────────────────────────────
-
-        let errorLine = -1; // 1-based, -1 = none
-
-        function updateLineNumbers() {
-            const lines = textarea.value.split('\n').length;
-            let html = '';
-            for (let i = 1; i <= lines; i++) {
-                const cls = (i === errorLine) ? 'ln error' : 'ln';
-                html += `<div class="${cls}">${i}</div>`;
+        function countLines(text) {
+            let count = 1;
+            let pos = 0;
+            while ((pos = text.indexOf('\n', pos)) !== -1) {
+                count++;
+                pos++;
             }
-            lineNumsEl.innerHTML = html;
+            return count;
+        }
+
+        function updateLineNumbers(errorLine = null) {
+            const count = countLines(textarea.value);
+            if (count === lastLineCount && errorLine === lastErrorLine) {
+                lineNumsEl.scrollTop = textarea.scrollTop;
+                return;
+            }
+            if (count !== lastLineCount) {
+                let text = '';
+                for (let i = 1; i <= count; i++) {
+                    text += (i === 1 ? '' : '\n') + i;
+                }
+                lineNumsText.textContent = text;
+                const digits = Math.max(2, String(count).length);
+                lineNumsEl.style.minWidth = `${digits + 2}ch`;
+                lastLineCount = count;
+            }
+            lastErrorLine = errorLine;
+            editorContainer.classList.toggle('has-error', errorLine !== null);
+            if (errorLine !== null && errorLine >= 1 && errorLine <= count) {
+                const lh = parseFloat(getComputedStyle(textarea).lineHeight) || 18.2;
+                const padTop = parseFloat(getComputedStyle(textarea).paddingTop) || 12;
+                lineErrorHighlight.style.top = `${padTop + (errorLine - 1) * lh}px`;
+                lineErrorHighlight.style.height = `${lh}px`;
+                lineErrorHighlight.style.display = 'block';
+            } else {
+                lineErrorHighlight.style.display = 'none';
+            }
+            lineNumsEl.scrollTop = textarea.scrollTop;
         }
 
         textarea.addEventListener('scroll', () => {
             lineNumsEl.scrollTop = textarea.scrollTop;
         });
 
-        textarea.addEventListener('input', () => {
-            updateLineNumbers();
-            // Debounced auto-compile
-            clearTimeout(compileTimer);
-            compileTimer = setTimeout(refreshIds, 500);
-        });
-
-        // ── Go to error location ────────────────────────────────────
-
         function goToError(line, col) {
+            // The catalogue counts Unicode scalars. Textarea offsets count
+            // UTF-16 code units and the browser has already normalized LF.
             const lines = textarea.value.split('\n');
-            let charIndex = 0;
-            for (let i = 0; i < Math.min(line - 1, lines.length); i++) {
-                charIndex += lines[i].length + 1;
+            if (line < 1 || line > lines.length) return;
+            let offset = 0;
+            for (let i = 0; i < line - 1; i++) offset += lines[i].length + 1;
+            let column = 1;
+            for (const character of lines[line - 1]) {
+                if (column++ === col) break;
+                offset += character.length;
             }
-            charIndex += Math.min(col - 1, (lines[line - 1] || '').length);
-
             textarea.focus();
-            textarea.selectionStart = textarea.selectionEnd = charIndex;
-
-            // Scroll to put error line roughly in view
-            const lineHeight = parseFloat(getComputedStyle(textarea).lineHeight) || 18;
-            textarea.scrollTop = Math.max(0, (line - 5) * lineHeight);
+            textarea.setSelectionRange(offset, offset);
+            const height = parseFloat(getComputedStyle(textarea).lineHeight) || 18.2;
+            textarea.scrollTop = Math.max(0, (line - 5) * height);
         }
 
-        // ── Warning/error rendering ─────────────────────────────────
+        function displayReport(panel, result) {
+            panel.replaceChildren();
+            const draft = panel === warningsEl;
+            const rows = [...result.diagnostics];
+            if (result.problem) rows.push(result.problem);
+            if (!draft && rows.length) panel.append('Accepted selection');
+            let firstError = null;
+            for (const d of rows) {
+                const row = document.createElement('div');
+                row.className = 'warn-line';
+                if (d.severity === 'error') row.classList.add('is-error');
+                const located = d.line !== null && d.column !== null;
+                const position = located ? `Line ${d.line}, Col ${d.column}: ` : '';
+                const place = d.place ? `${d.place}: ` : '';
+                row.textContent = `${position}${place}${d.severity}: ${d.message}`;
+                if (draft && located) {
+                    if (d.severity === 'error') firstError ??= d.line;
+                    row.dataset.line = d.line;
+                    row.dataset.col = d.column;
+                    row.classList.add('clickable');
+                    row.addEventListener('click', () => {
+                        if (row.isConnected) goToError(d.line, d.column);
+                    });
+                }
+                panel.append(row);
+            }
+            if (result.omitted !== '0') {
+                panel.append(`${result.omitted} of ${result.total} diagnostics omitted`);
+            }
+            if (draft) updateLineNumbers(firstError);
+        }
 
-        function clearErrorState() {
-            errorLine = -1;
-            editorContainer.classList.remove('has-error');
+        // ── Submissions and retained selection ────────────────────
+
+        function beginIntent() {
+            clearTimeout(compileTimer);
+            due = false;
+            return ++revision;
+        }
+
+        function draftChanged() {
+            beginIntent();
+            if (entryIntent) entryIntent.requestedId = null;
+            warningsEl.replaceChildren();
             updateLineNumbers();
+            compileTimer = setTimeout(submitText, 500);
+        }
+        textarea.addEventListener('input', draftChanged);
+
+        function modChanged() {
+            beginIntent();
+            warningsEl.replaceChildren();
+            compileTimer = setTimeout(submitText, 500);
+        }
+        modInput.addEventListener('input', modChanged);
+        modInput.addEventListener('change', modChanged);
+
+        function compileNow() {
+            beginIntent();
+            submitText();
         }
 
-        function renderWarnings(warningsJson) {
-            let parsed;
-            try { parsed = JSON.parse(warningsJson); } catch { parsed = [warningsJson]; }
+        function applyLoadedEntry(key, entry, text, intent) {
+            activeEntryKey = key;
+            currentPath = entry ? entry.path : 'demo.ron';
+            modInput.value = entry ? entry.mod : 'demo';
+            textarea.value = text;
+            entryIntent = intent;
+            if (key && entries.has(key)) fileSelect.value = key;
+            warningsEl.replaceChildren();
+            updateLineNumbers();
+            submitText();
+        }
 
-            clearErrorState();
+        function populateVisuals(ids, shown) {
+            idSelect.replaceChildren();
+            idSelect.disabled = !ids.length;
+            for (const id of ids) idSelect.add(new Option(id, id));
+            if (!ids.length) {
+                const label = accepted
+                    ? '(no Visual definitions found — add Visual(id: "...", visual: [...]))'
+                    : '(parse error — see warnings)';
+                const option = new Option(label, '');
+                option.disabled = true;
+                idSelect.add(option);
+            }
+            idSelect.value = shown ?? '';
+        }
 
-            if (!parsed || parsed.length === 0) {
-                warningsEl.innerHTML = '';
+        function cameraIntentJson(intent) {
+            if (!intent || intent.cameraIntent === 'keep') return '"keep"';
+            if (intent.cameraIntent === 'reset') return '"reset"';
+            return JSON.stringify({ fit: intent.cameraIntent });
+        }
+
+        function submitText() {
+            clearTimeout(compileTimer);
+            due = !preview;
+            if (!preview) return;
+            const submittedText = textarea.value;
+            const submittedMod = modInput.value;
+            const submittedPath = currentPath;
+            const requestedId = entryIntent ? entryIntent.requestedId : null;
+            const camJson = cameraIntentJson(entryIntent);
+            try {
+                const result = JSON.parse(
+                    preview.edit_text(submittedText, submittedMod, submittedPath, requestedId, camJson)
+                );
+                displayReport(warningsEl, result);
+                if (result.outcome === 'refreshed') {
+                    accepted = true;
+                    if (entryIntent !== null) {
+                        setFlashWarning(result.shown === null ? null : entryIntent.flashWarning);
+                        entryIntent = null;
+                    } else if (result.shown === null) {
+                        setFlashWarning(null);
+                    }
+                    if (activeEntryKey && activeEntryKey.startsWith('local:')) {
+                        const localEntry = entries.get(activeEntryKey);
+                        if (localEntry) {
+                            localEntry.mod = submittedMod;
+                            localEntry.text = submittedText;
+                        }
+                    }
+                    selectionReport.replaceChildren();
+                    populateVisuals(result.ids, result.shown);
+                    updateFieldSliders();
+                } else if (!accepted) {
+                    populateVisuals([], null);
+                }
+            } catch (error) {
+                problem('Could not apply edit or read its JSON report — ' + error);
+            }
+        }
+
+        function chooseVisual() {
+            if (!preview) return;
+            try {
+                const result = JSON.parse(preview.show_visual(idSelect.value));
+                idSelect.value = result.shown ?? '';
+                displayReport(selectionReport, result);
+                if (result.outcome === 'shown') updateFieldSliders();
+            } catch (error) {
+                problem('Could not select visual — ' + error);
+            }
+        }
+
+        // ── Curated gallery manifest & lazy entry loading ─────────
+
+        function entryUrl(entry) {
+            if (entry.group === 'legacy' || entry.group === 'showcase') return './assets/demo_scenarios/' + entry.path;
+            return './assets/tidal_atlas/catalog/' + entry.path;
+        }
+
+        function listFiles() {
+            fileSelect.replaceChildren();
+            for (const [key, entry] of entries) {
+                fileSelect.add(new Option(entry.title, key));
+            }
+            if (activeEntryKey && entries.has(activeEntryKey)) {
+                fileSelect.value = activeEntryKey;
+            }
+        }
+
+        async function selectEntry(key) {
+            const entry = entries.get(key);
+            if (!entry) {
+                if (activeEntryKey && entries.has(activeEntryKey)) {
+                    fileSelect.value = activeEntryKey;
+                }
+                problem('Cannot load ' + key);
                 return;
             }
-
-            const fragments = [];
-            let foundError = false;
-
-            for (const w of parsed) {
-                const isError = /^(RON parse error|Materialize error|No Visual)/i.test(w);
-                const errInfo = parseErrorLocation(w);
-
-                if (isError && !foundError) {
-                    foundError = true;
-                    editorContainer.classList.add('has-error');
-                }
-
-                if (errInfo) {
-                    if (!foundError || errorLine === -1) {
-                        errorLine = errInfo.line;
-                        foundError = true;
-                        editorContainer.classList.add('has-error');
+            const current = beginIntent();
+            if (entry.text === null) {
+                try {
+                    const response = await fetch(entryUrl(entry));
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    const text = await response.text();
+                    if (current !== revision) return;
+                    entry.text = text;
+                } catch (error) {
+                    if (current === revision) {
+                        if (activeEntryKey && entries.has(activeEntryKey)) {
+                            fileSelect.value = activeEntryKey;
+                        }
+                        problem('Could not load ' + entry.path + ' — ' + error);
                     }
-                    fragments.push(
-                        `<div class="warn-line is-error clickable" data-line="${errInfo.line}" data-col="${errInfo.col}">` +
-                        `<strong>Line ${errInfo.line}, Col ${errInfo.col}:</strong> ${escapeHtml(errInfo.message)}</div>`
-                    );
-                } else {
-                    const cls = isError ? 'warn-line is-error' : 'warn-line';
-                    fragments.push(`<div class="${cls}">${escapeHtml(w)}</div>`);
+                    return;
                 }
             }
+            if (current !== revision) return;
+            const intent = key.startsWith('gallery:')
+                ? {
+                    requestedId: entry.visualId,
+                    cameraIntent: entry.camera,
+                    flashWarning: entry.flashWarning ?? null,
+                }
+                : {
+                    requestedId: null,
+                    cameraIntent: 'reset',
+                    flashWarning: null,
+                };
+            applyLoadedEntry(key, entry, entry.text, intent);
+        }
 
-            warningsEl.innerHTML = fragments.join('');
-            updateLineNumbers();
+        function onFileChange() {
+            void selectEntry(fileSelect.value);
+        }
 
-            // Make clickable errors jump to location
-            warningsEl.querySelectorAll('.clickable').forEach(el => {
-                el.addEventListener('click', () => {
-                    goToError(parseInt(el.dataset.line), parseInt(el.dataset.col));
-                });
+        async function loadGalleryManifest() {
+            try {
+                const response = await fetch('./assets/gallery_manifest.json');
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const list = await response.json();
+                if (!Array.isArray(list)) throw new Error('manifest must be a JSON array');
+                for (const item of list) {
+                    const key = 'gallery:' + item.slug;
+                    entries.set(key, {
+                        title: item.title,
+                        group: item.group,
+                        mod: item.mod,
+                        path: item.path,
+                        visualId: item.visual_id,
+                        camera: item.camera,
+                        flashWarning: item.flash_warning ?? null,
+                        text: null,
+                    });
+                }
+            } catch (error) {
+                problem('Could not load gallery manifest — ' + error);
+            }
+            listFiles();
+        }
+
+        function loadFallback() {
+            beginIntent();
+            applyLoadedEntry(null, null, FALLBACK_RON, {
+                requestedId: null,
+                cameraIntent: 'reset',
+                flashWarning: null,
             });
         }
 
-        // ── File selection ────────────────────────────────────────
-
-        function onFileChange() {
-            const filename = fileSelect.value;
-            if (!filename || !FILES[filename]) return;
-            textarea.value = FILES[filename];
-            updateLineNumbers();
-            refreshIds();
-        }
-
-        function refreshIds() {
-            if (!preview) return;
-            const text = textarea.value;
-            const prevId = idSelect.value;
-
-            // Get available visual IDs from Rust (now returns {ids, errors})
-            let ids = [];
-            let parseErrors = [];
-            try {
-                const result = JSON.parse(preview.list_visuals(text));
-                ids = result.ids || [];
-                parseErrors = result.errors || [];
-            } catch (e) {
-                parseErrors = ['' + e];
-            }
-
-            // Show parse errors immediately in warnings panel
-            if (parseErrors.length > 0) {
-                renderWarnings(JSON.stringify(parseErrors));
-            }
-
-            // Populate ID dropdown
-            idSelect.innerHTML = '';
-            if (ids.length === 0) {
-                const opt = document.createElement('option');
-                opt.value = '';
-                opt.textContent = parseErrors.length > 0
-                    ? '(parse error — see warnings)'
-                    : '(no Visual definitions found — add Visual(id: "...", visual: [...]))';
-                opt.disabled = true;
-                idSelect.appendChild(opt);
-            }
-            for (const id of ids) {
-                const opt = document.createElement('option');
-                opt.value = id;
-                opt.textContent = id;
-                idSelect.appendChild(opt);
-            }
-
-            // Preserve previous selection if still valid
-            if (ids.includes(prevId)) {
-                idSelect.value = prevId;
-            }
-
-            compileSelected();
-        }
-
-        function compileSelected() {
-            if (!preview) return;
-            const text = textarea.value;
-            const selectedId = idSelect.value;
-
-            let warnings;
-            try {
-                if (selectedId) {
-                    warnings = preview.update_by_id(text, selectedId);
-                } else {
-                    warnings = preview.update(text);
-                }
-            } catch (e) {
-                renderWarnings(JSON.stringify(['' + e]));
-                return;
-            }
-
-            renderWarnings(warnings);
-            updateFieldSliders();
-        }
-
-        // ── Main init ─────────────────────────────────────────────
-
         async function main() {
-            // Init Wasm
+            let init, VisualPreview;
             try {
+                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js'));
                 await init();
-            } catch (e) {
-                statusEl.textContent = 'Failed to load Wasm module: ' + e;
-                statusEl.style.color = '#ff4444';
+            } catch (error) {
+                statusEl.textContent = 'Preview unavailable';
+                problem('Could not initialize JavaScript or Wasm — ' + error);
                 return;
             }
-
-            // Auto-discover RON files from manifest
-            let failedFiles = [];
-            try {
-                const resp = await fetch('./demo_scenarios/manifest.json?v=' + Date.now());
-                if (resp.ok) {
-                    const ronFiles = await resp.json();
-                    await Promise.all(ronFiles.map(async (filename) => {
-                        try {
-                            const r = await fetch('./demo_scenarios/' + filename + '?v=' + Date.now());
-                            if (r.ok) FILES[filename] = await r.text();
-                            else failedFiles.push(filename);
-                        } catch (e) {
-                            failedFiles.push(filename);
-                        }
-                    }));
-                }
-            } catch (e) {
-                // Manifest not available — not an error for local/hosted use
-            }
-
-            // Populate file dropdown
-            for (const filename of Object.keys(FILES).sort()) {
-                const opt = document.createElement('option');
-                opt.value = filename;
-                opt.textContent = filename.replace('.ron', '').replace(/_/g, ' ');
-                fileSelect.appendChild(opt);
-            }
-
-            if (failedFiles.length > 0) {
-                statusEl.textContent = `Warning: ${failedFiles.length} file(s) failed to load: ${failedFiles.join(', ')}`;
-                statusEl.style.color = '#ffaa44';
-            }
-
-            // Init GPU — wgpu probes WebGPU then falls back to WebGL2 automatically
+            await loadGalleryManifest();
             try {
                 preview = await new VisualPreview(canvas, !!navigator.gpu);
-                statusEl.textContent = 'GPU initialized — SDF pipeline active';
-                statusEl.style.color = '#aaa';
-            } catch (e) {
-                statusEl.textContent = 'GPU init failed: ' + e + '. Use Chrome 113+, Edge 113+, or Firefox Nightly (with dom.webgpu.enabled).';
-                statusEl.style.color = '#ff4444';
+            } catch (error) {
+                statusEl.textContent = 'Preview unavailable';
+                problem('Could not initialize GPU — ' + error);
                 return;
             }
-
-            // Load first file, or show fallback example
-            if (fileSelect.options.length > 0) {
-                fileSelect.selectedIndex = 0;
-                onFileChange();
-            } else {
-                textarea.value = FALLBACK_RON;
-                updateLineNumbers();
-                statusEl.textContent = 'WebGPU initialized — no demo files found, showing example. Use "Load File..." to open a .ron file.';
-                refreshIds();
+            statusEl.textContent = 'GPU initialized — SDF pipeline active';
+            if (revision === 0) {
+                const firstKey = entries.keys().next().value;
+                if (firstKey) await selectEntry(firstKey);
+                else loadFallback();
+            } else if (due) {
+                submitText();
             }
-
             requestAnimationFrame(renderLoop);
         }
 
-        // Field animation state: { active, speed (loops/sec), slider, maxInput, index }
         let fieldAnimations = [];
-
         function renderLoop(timestamp) {
-            let t;
-            if (isPaused) {
-                t = pausedTime;
-            } else {
-                t = (timestamp - playStartTime) / 1000.0 * timeRate;
-            }
+            const t = isPaused ? pausedTime : (timestamp - playStartTime) / 1000 * timeRate;
             timeSlider.value = t;
             timeDisplay.textContent = `t = ${t.toFixed(3)}s`;
-            // Advance animated fields
-            for (const fa of fieldAnimations) {
-                if (!fa.active) continue;
-                const max = parseFloat(fa.slider.max) || 1;
-                let v = parseFloat(fa.slider.value) + (max / 60) * fa.speed;
-                if (v > max) v -= max; // loop
-                fa.slider.value = v;
-                fa.display.textContent = v.toFixed(2);
-                if (preview) preview.set_field_value(fa.index, v);
-            }
             try {
-                if (preview) preview.render_frame(t);
-            } catch (e) {
-                statusEl.textContent = 'Render error: ' + e;
-                statusEl.style.color = '#ff4444';
-                return; // stop loop on fatal GPU errors
+                for (const animate of fieldAnimations) animate();
+                preview.render_frame(t);
+            } catch (error) {
+                statusEl.textContent = 'Rendering stopped';
+                problem('Render error — ' + error);
+                return;
             }
             requestAnimationFrame(renderLoop);
         }
@@ -450,12 +559,10 @@ Visual(
         // ── Time controls ──────────────────────────────────────
         btnPause.addEventListener('click', () => {
             if (isPaused) {
-                // Unpause: adjust playStartTime so time continues from pausedTime
                 playStartTime = performance.now() - pausedTime * 1000.0 / timeRate;
                 isPaused = false;
                 btnPause.textContent = '⏸';
             } else {
-                // Pause: freeze at current time
                 pausedTime = (performance.now() - playStartTime) / 1000.0 * timeRate;
                 isPaused = true;
                 btnPause.textContent = '▶';
@@ -478,90 +585,105 @@ Visual(
             }
         });
 
-        // ── Field sliders ─────────────────────────────────────
-        function updateFieldSliders() {
-            fieldsPanel.innerHTML = '';
-            fieldAnimations = [];
-            if (!preview) return;
-            try {
-                const json = preview.get_fields_json();
-                const fields = JSON.parse(json);
-                if (fields.length === 0) return;
-                const title = document.createElement('div');
-                title.style.cssText = 'color: #88aaff; font-size: 12px; margin: 8px 0 4px;';
-                title.textContent = 'Fields';
-                fieldsPanel.appendChild(title);
-                fields.forEach((f, i) => {
-                    const row = document.createElement('div');
-                    row.className = 'field-row';
-                    const label = document.createElement('label');
-                    label.textContent = f.name;
-                    const slider = document.createElement('input');
-                    slider.type = 'range';
-                    slider.min = '0';
-                    const def = parseFloat(f.default);
-                    const initMax = def > 0 ? Math.max(1, Math.ceil(def * 3)) : 1;
-                    slider.max = String(initMax);
-                    slider.step = String(initMax / 1000);
-                    slider.value = f.default;
-                    const display = document.createElement('span');
-                    display.className = 'field-value';
-                    display.textContent = parseFloat(f.default).toFixed(2);
-                    // Editable max input
-                    const maxInput = document.createElement('input');
-                    maxInput.type = 'number';
-                    maxInput.value = initMax;
-                    maxInput.style.cssText = 'width:50px;margin-left:4px;background:#1a1a2e;color:#ddd;border:1px solid #555;border-radius:3px;padding:1px 3px;font-size:11px;';
-                    maxInput.title = 'max';
-                    maxInput.addEventListener('change', () => {
-                        const m = parseFloat(maxInput.value) || 1;
-                        slider.max = String(m);
-                        slider.step = String(m / 1000);
-                    });
-                    slider.addEventListener('input', () => {
-                        const v = parseFloat(slider.value);
-                        display.textContent = v.toFixed(2);
-                        preview.set_field_value(i, v);
-                    });
-                    // Animate (loop) button
-                    const animBtn = document.createElement('button');
-                    animBtn.textContent = '▶';
-                    animBtn.title = 'Animate (loop 0→max)';
-                    animBtn.style.cssText = 'margin-left:4px;background:#1a1a2e;color:#88cc88;border:1px solid #555;border-radius:3px;padding:1px 6px;font-size:11px;cursor:pointer;';
-                    const fa = { active: false, speed: 0.5, slider, display, maxInput, index: i };
-                    fieldAnimations.push(fa);
-                    animBtn.addEventListener('click', () => {
-                        fa.active = !fa.active;
-                        animBtn.textContent = fa.active ? '⏸' : '▶';
-                        animBtn.style.color = fa.active ? '#ffaa44' : '#88cc88';
-                    });
-                    row.appendChild(label);
-                    row.appendChild(slider);
-                    row.appendChild(display);
-                    row.appendChild(maxInput);
-                    row.appendChild(animBtn);
-                    fieldsPanel.appendChild(row);
-                });
-            } catch (e) {
-                // Silently ignore if get_fields_json fails
-            }
+        // ── Field controls ───────────────────────────────────────
+
+        function formatValue(value) {
+            if (Object.is(value, -0)) return '-0.00';
+            const fixed = value.toFixed(2);
+            return Number(fixed) === value ? fixed : String(value);
         }
 
-        // ── Catch unhandled Wasm panics ──────────────────────────
+        function addField(field) {
+            const row = document.createElement('div');
+            row.className = 'field-row';
+            const label = document.createElement('label');
+            label.textContent = field.name;
+            const slider = document.createElement('input');
+            const display = document.createElement('span');
+            display.className = 'field-value';
+            const maximum = document.createElement('input');
+            maximum.type = 'number';
+            maximum.step = 'any';
+            maximum.title = 'Maximum for ' + field.name;
+            const animate = document.createElement('button');
+            animate.type = 'button';
+            animate.textContent = '▶';
+            animate.title = 'Animate (loop 0→max)';
+            animate.setAttribute('aria-pressed', 'false');
 
-        window.addEventListener('unhandledrejection', (e) => {
-            statusEl.textContent = 'Internal error: ' + (e.reason || 'unknown');
-            statusEl.style.color = '#ff4444';
-        });
+            // A control shows a hint until a movement supplies a real input.
+            // Neither construction nor a range change writes the hint.
+            let value = field.value ?? field.default;
+            const suggested = Math.ceil(field.default * 3);
+            let max = Math.max(1, value, Number.isFinite(suggested) ? suggested : field.default);
+            slider.type = 'range';
+            slider.step = 'any';
+            slider.min = Math.min(0, field.default, value);
+            slider.setAttribute('aria-label', field.name);
+            function paint() {
+                slider.max = max;
+                maximum.value = max;
+                slider.value = value;
+                display.textContent = formatValue(value);
+            }
+            paint();
 
-        // ── Event handlers ────────────────────────────────────────
+            function move(next) {
+                try {
+                    if (!Number.isFinite(next) || !preview.set_field_value(field.name, next)) {
+                        throw new Error('Input was rejected');
+                    }
+                    value = next;
+                } catch (error) {
+                    problem('Cannot move ' + field.name + ' — ' + error);
+                    active = false;
+                    showAnimation();
+                }
+                slider.value = value;
+                display.textContent = formatValue(value);
+            }
 
+            slider.addEventListener('input', () => move(slider.valueAsNumber));
+            maximum.addEventListener('change', () => {
+                const next = maximum.valueAsNumber;
+                if (Number.isFinite(next) && next > 0 && next >= value) max = next;
+                paint();
+            });
+
+            let active = false;
+            function showAnimation() {
+                animate.setAttribute('aria-pressed', String(active));
+                animate.textContent = active ? '⏸' : '▶';
+            }
+            animate.addEventListener('click', () => {
+                active = !active;
+                showAnimation();
+            });
+            fieldAnimations.push(() => {
+                if (!active) return;
+                const delta = max / 120;
+                const next = value > max - delta ? (value - max) + delta : value + delta;
+                move(next);
+            });
+            row.append(label, slider, display, maximum, animate);
+            fieldsPanel.append(row);
+        }
+
+        function updateFieldSliders() {
+            const fields = JSON.parse(preview.get_fields_json());
+            fieldsPanel.replaceChildren();
+            fieldAnimations = [];
+            for (const field of fields) addField(field);
+        }
+
+        window.addEventListener('unhandledrejection', e => problem('Internal error — ' + e.reason));
         fileSelect.addEventListener('change', onFileChange);
-        idSelect.addEventListener('change', compileSelected);
-        document.getElementById('btn-compile').addEventListener('click', refreshIds);
+        idSelect.addEventListener('change', chooseVisual);
+        document.getElementById('btn-compile').addEventListener('click', compileNow);
 
         function saveRon() {
-            const defaultName = fileSelect.value || 'visual.ron';
+            const active = activeEntryKey ? entries.get(activeEntryKey) : null;
+            const defaultName = active ? active.path : (currentPath || 'visual.ron');
             const filename = prompt('Save as:', defaultName);
             if (!filename) return;
             const text = textarea.value;
@@ -589,14 +711,21 @@ Visual(
         textarea.addEventListener('keydown', (e) => {
             if (e.ctrlKey && e.key === 'Enter') {
                 e.preventDefault();
-                refreshIds();
+                compileNow();
             }
             if (e.key === 'Tab') {
                 e.preventDefault();
                 const start = textarea.selectionStart;
                 textarea.value = textarea.value.substring(0, start) + '    ' + textarea.value.substring(textarea.selectionEnd);
                 textarea.selectionStart = textarea.selectionEnd = start + 4;
-                updateLineNumbers();
+                draftChanged();
+            }
+        });
+
+        modInput.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                compileNow();
             }
         });
 
@@ -606,27 +735,38 @@ Visual(
             document.getElementById('file-input').click();
         });
 
-        document.getElementById('file-input').addEventListener('change', (e) => {
-            const file = e.target.files[0];
+        document.getElementById('file-input').addEventListener('change', event => {
+            const file = event.target.files[0];
             if (!file) return;
+            event.target.value = '';
+            const current = beginIntent();
             const reader = new FileReader();
             reader.onload = () => {
-                const name = file.name;
-                FILES[name] = reader.result;
-
-                // Add to dropdown if not already there
-                if (![...fileSelect.options].some(o => o.value === name)) {
-                    const opt = document.createElement('option');
-                    opt.value = name;
-                    opt.textContent = name.replace('.ron', '').replace(/_/g, ' ');
-                    fileSelect.appendChild(opt);
-                }
-
-                fileSelect.value = name;
-                onFileChange();
+                if (current !== revision) return;
+                const key = 'local:' + file.name;
+                const existing = entries.get(key);
+                const entry = {
+                    title: `${file.name} (local)`,
+                    group: 'local',
+                    mod: existing ? existing.mod : 'demo',
+                    path: file.name,
+                    visualId: null,
+                    camera: null,
+                    flashWarning: null,
+                    text: reader.result,
+                };
+                entries.set(key, entry);
+                listFiles();
+                applyLoadedEntry(key, entry, entry.text, {
+                    requestedId: null,
+                    cameraIntent: 'reset',
+                    flashWarning: null,
+                });
+            };
+            reader.onerror = () => {
+                if (current === revision) problem('Cannot read ' + file.name + ' — ' + reader.error);
             };
             reader.readAsText(file);
-            e.target.value = '';
         });
 
         // ── Pan & Zoom ──────────────────────────────────────────
@@ -640,6 +780,7 @@ Visual(
             if (!preview) return;
             const factor = e.deltaY < 0 ? 1.15 : 0.87;
             const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
             const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
             const sy = (e.clientY - rect.top) * (canvas.height / rect.height);
             preview.zoom_at(factor, sx, sy);
@@ -655,6 +796,7 @@ Visual(
         window.addEventListener('mousemove', (e) => {
             if (!isDragging || !preview) return;
             const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
             const dx = -(e.clientX - lastMouseX) * scaleX;
@@ -696,6 +838,7 @@ Visual(
             e.preventDefault();
             if (!preview) return;
             const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
 
@@ -726,7 +869,7 @@ Visual(
         // ── Dynamic canvas resize ───────────────────────────────
         function resizeCanvas() {
             if (window.innerWidth <= 768) {
-                const size = Math.min(window.innerWidth - 16, 600);
+                const size = Math.max(0, Math.min(window.innerWidth - 16, 600));
                 canvas.width = size;
                 canvas.height = size;
             } else {

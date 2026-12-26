@@ -1,0 +1,324 @@
+[
+  {
+    "slug": "articulated_dragon",
+    "title": "Articulated Dragon (legacy)",
+    "group": "legacy",
+    "mod": "demo",
+    "path": "articulated_dragon.ron",
+    "visual_id": "demo:visual:articulated_dragon_masterpiece",
+    "camera": {
+      "width": 920,
+      "height": 500,
+      "center": [
+        50,
+        0
+      ]
+    }
+  },
+  {
+    "slug": "instance_spiral",
+    "title": "Instance Spiral (legacy)",
+    "group": "legacy",
+    "mod": "demo",
+    "path": "instance_spiral.ron",
+    "visual_id": "demo:visual:a_instance_spiral",
+    "camera": {
+      "width": 340,
+      "height": 340,
+      "center": [
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "slug": "lanternwake",
+    "title": "Lanternwake",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "lanternwake.ron",
+    "visual_id": "tidal:visual:lanternwake",
+    "camera": {
+      "width": 960.0,
+      "height": 540.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "breakwater",
+    "title": "The Last Watch",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "breakwater.ron",
+    "visual_id": "tidal:visual:breakwater",
+    "camera": {
+      "width": 960.0,
+      "height": 540.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    },
+    "flash_warning": "Two lightning flashes"
+  },
+  {
+    "slug": "star_whale",
+    "title": "The Star Whale",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "star_whale.ron",
+    "visual_id": "tidal:visual:star_whale",
+    "camera": {
+      "width": 1440.0,
+      "height": 896.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "gallop",
+    "title": "Special Delivery",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "gallop.ron",
+    "visual_id": "tidal:visual:gallop",
+    "camera": {
+      "width": 834.0,
+      "height": 636.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "lotus",
+    "title": "Two in the Current",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "lotus.ron",
+    "visual_id": "tidal:visual:lotus",
+    "camera": {
+      "width": 1032.0,
+      "height": 792.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "rose_window",
+    "title": "Rose of Hours",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "rose_window.ron",
+    "visual_id": "tidal:visual:rose_window",
+    "camera": {
+      "width": 900.0,
+      "height": 900.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "millpond",
+    "title": "Highwater Mill",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "millpond.ron",
+    "visual_id": "tidal:visual:millpond",
+    "camera": {
+      "width": 960.0,
+      "height": 660.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "terminal",
+    "title": "The Midnight Local",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "terminal.ron",
+    "visual_id": "tidal:visual:terminal",
+    "camera": {
+      "width": 1280.0,
+      "height": 720.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "eventide",
+    "title": "Eventide",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "eventide.ron",
+    "visual_id": "tidal:visual:eventide",
+    "camera": {
+      "width": 1088.0,
+      "height": 612.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "scarab",
+    "title": "The Sun Collector",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "scarab.ron",
+    "visual_id": "tidal:visual:scarab",
+    "camera": {
+      "width": 880.0,
+      "height": 696.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "bastion",
+    "title": "Bastion No. 7",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "bastion.ron",
+    "visual_id": "tidal:visual:bastion",
+    "camera": {
+      "width": 824.0,
+      "height": 666.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    },
+    "flash_warning": "Brief muzzle flash"
+  },
+  {
+    "slug": "red_junk",
+    "title": "Red junk",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "red_junk.ron",
+    "visual_id": "tidal:visual:red_junk",
+    "camera": {
+      "width": 784.0,
+      "height": 496.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "ember",
+    "title": "Solar Flare",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "ember.ron",
+    "visual_id": "tidal:visual:ember",
+    "camera": {
+      "width": 900.0,
+      "height": 482.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "pelagia",
+    "title": "Pelagia",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "pelagia.ron",
+    "visual_id": "tidal:visual:pelagia",
+    "camera": {
+      "width": 968.0,
+      "height": 892.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "crane",
+    "title": "First Frost",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "crane.ron",
+    "visual_id": "tidal:visual:crane",
+    "camera": {
+      "width": 1160.0,
+      "height": 780.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "emerald",
+    "title": "The Alchemist",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "emerald.ron",
+    "visual_id": "tidal:visual:emerald",
+    "camera": {
+      "width": 884.0,
+      "height": 800.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "recurrences",
+    "title": "Recurrences",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "recurrences.ron",
+    "visual_id": "tidal:visual:recurrences",
+    "camera": {
+      "width": 1872.0,
+      "height": 864.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
+    "slug": "infinite_atlas",
+    "title": "The Infinite Atlas",
+    "group": "showcase",
+    "mod": "demo",
+    "path": "infinite_atlas.ron",
+    "visual_id": "demo:visual:infinite_atlas",
+    "camera": {
+      "width": 930,
+      "height": 930,
+      "center": [
+        0,
+        0
+      ]
+    }
+  }
+]
