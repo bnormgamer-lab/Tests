@@ -548,8 +548,8 @@ Visual(
         async function main() {
             let init, VisualPreview;
             try {
-                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js'));
-                await init();
+                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js?v=c44917586f2e5266a9f9541cb63ef0bd8b7feca244cafeda2b22ffde727e237d'));
+                await init({ module_or_path: new URL('./demos-pkg/towers_demos_bg.wasm?v=c44917586f2e5266a9f9541cb63ef0bd8b7feca244cafeda2b22ffde727e237d', import.meta.url) });
             } catch (error) {
                 statusEl.textContent = 'Preview unavailable';
                 problem('Could not initialize JavaScript or Wasm — ' + error);
