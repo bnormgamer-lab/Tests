@@ -32,6 +32,22 @@
     }
   },
   {
+    "slug": "mandelbrot",
+    "title": "Mandelbrot (Repeat)",
+    "group": "showcase",
+    "mod": "demo",
+    "path": "mandelbrot.ron",
+    "visual_id": "demo:visual:mandelbrot",
+    "camera": {
+      "width": 1000,
+      "height": 625,
+      "center": [
+        0,
+        0
+      ]
+    }
+  },
+  {
     "slug": "lanternwake",
     "title": "Lanternwake",
     "group": "tidal",

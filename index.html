@@ -61,6 +61,8 @@
             .shortcuts { display: none; }
             h2 { font-size: 13px; }
         }
+        .render-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .render-controls > * { min-height: 36px; }
         .time-controls { display: flex; align-items: center; gap: 8px; margin: 8px 0; width: 100%; max-width: 600px; }
         .time-controls button { width: 32px; height: 28px; font-size: 16px; background: #333; color: #ccc; border: 1px solid #555; border-radius: 4px; cursor: pointer; padding: 0; }
         .time-controls button:hover { background: #444; }
@@ -124,6 +126,15 @@
                 <option value="1" selected>1x</option>
                 <option value="2">2x</option>
                 <option value="4">4x</option>
+            </select>
+        </div>
+        <div class="render-controls">
+            <button id="stop-render">Stop rendering</button>
+            <button id="one-frame" disabled>One frame</button>
+            <select id="resolution" aria-label="Render resolution">
+                <option value="1">Full resolution</option>
+                <option value="0.5">Half resolution</option>
+                <option value="0.25">Quarter resolution</option>
             </select>
         </div>
         <div id="fields-panel"></div>
@@ -366,6 +377,7 @@ Visual(
             clearTimeout(compileTimer);
             due = !preview;
             if (!preview) return;
+            renderDirty = true;
             const submittedText = textarea.value;
             const submittedMod = modInput.value;
             const submittedPath = currentPath;
@@ -405,6 +417,7 @@ Visual(
         function chooseVisual() {
             if (!preview) return;
             try {
+                renderDirty = true;
                 const result = JSON.parse(preview.show_visual(idSelect.value));
                 idSelect.value = result.shown ?? '';
                 displayReport(selectionReport, result);
@@ -541,13 +554,45 @@ Visual(
         }
 
         let fieldAnimations = [];
+        let renderDirty = true;
+        let stopped = false;
+        let singleFrame = false;
+        const stopRender = document.getElementById('stop-render');
+        const oneFrame = document.getElementById('one-frame');
+        const resolution = document.getElementById('resolution');
+
+        stopRender.addEventListener('click', () => {
+            stopped = !stopped;
+            singleFrame = false;
+            renderDirty = true;
+            stopRender.textContent = stopped ? 'Resume rendering' : 'Stop rendering';
+            oneFrame.disabled = !stopped;
+        });
+        oneFrame.addEventListener('click', () => { singleFrame = true; });
+        resolution.addEventListener('change', () => {
+            const before = canvas.width;
+            resizeCanvas();
+            if (preview && before && canvas.width) {
+                const mid = canvas.width / 2;
+                preview.zoom_at(canvas.width / before, mid, mid);
+            }
+        });
+
         function renderLoop(timestamp) {
             const t = isPaused ? pausedTime : (timestamp - playStartTime) / 1000 * timeRate;
             timeSlider.value = t;
             timeDisplay.textContent = `t = ${t.toFixed(3)}s`;
             try {
-                for (const animate of fieldAnimations) animate();
-                preview.render_frame(t);
+                // Coalesce inputs while a frame is pending. Scrubbing and field
+                // edits still draw while paused, but idle paused frames cost no GPU work.
+                if ((!stopped || singleFrame) && !preview.render_busy()) {
+                    for (const animate of fieldAnimations) animate();
+                    if (singleFrame || renderDirty || !isPaused) {
+                        preview.render_frame(t);
+                        renderDirty = false;
+                        singleFrame = false;
+                    }
+                }
             } catch (error) {
                 statusEl.textContent = 'Rendering stopped';
                 problem('Render error — ' + error);
@@ -563,6 +608,7 @@ Visual(
                 isPaused = false;
                 btnPause.textContent = '⏸';
             } else {
+                renderDirty = true;
                 pausedTime = (performance.now() - playStartTime) / 1000.0 * timeRate;
                 isPaused = true;
                 btnPause.textContent = '▶';
@@ -570,6 +616,7 @@ Visual(
         });
 
         timeSlider.addEventListener('input', () => {
+            renderDirty = true;
             pausedTime = parseFloat(timeSlider.value);
             if (!isPaused) {
                 isPaused = true;
@@ -633,6 +680,7 @@ Visual(
                     if (!Number.isFinite(next) || !preview.set_field_value(field.name, next)) {
                         throw new Error('Input was rejected');
                     }
+                    renderDirty = true;
                     value = next;
                 } catch (error) {
                     problem('Cannot move ' + field.name + ' — ' + error);
@@ -698,6 +746,7 @@ Visual(
         document.getElementById('btn-save').addEventListener('click', saveRon);
 
         document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            renderDirty = true;
             if (preview) preview.reset_camera();
         });
 
@@ -783,6 +832,7 @@ Visual(
             if (rect.width === 0 || rect.height === 0) return;
             const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
             const sy = (e.clientY - rect.top) * (canvas.height / rect.height);
+            renderDirty = true;
             preview.zoom_at(factor, sx, sy);
         }, { passive: false });
 
@@ -801,6 +851,7 @@ Visual(
             const scaleY = canvas.height / rect.height;
             const dx = -(e.clientX - lastMouseX) * scaleX;
             const dy = -(e.clientY - lastMouseY) * scaleY;
+            renderDirty = true;
             preview.pan(dx, dy);
             lastMouseX = e.clientX;
             lastMouseY = e.clientY;
@@ -812,6 +863,7 @@ Visual(
         });
 
         canvas.addEventListener('dblclick', () => {
+            renderDirty = true;
             if (preview) preview.reset_camera();
         });
 
@@ -845,6 +897,7 @@ Visual(
             if (e.touches.length === 1) {
                 const dx = -(e.touches[0].clientX - lastTouchX) * scaleX;
                 const dy = -(e.touches[0].clientY - lastTouchY) * scaleY;
+                renderDirty = true;
                 preview.pan(dx, dy);
                 lastTouchX = e.touches[0].clientX;
                 lastTouchY = e.touches[0].clientY;
@@ -856,6 +909,7 @@ Visual(
                     const factor = dist / lastPinchDist;
                     const cx = ((e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left) * scaleX;
                     const cy = ((e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top) * scaleY;
+                    renderDirty = true;
                     preview.zoom_at(factor, cx, cy);
                 }
                 lastPinchDist = dist;
@@ -868,14 +922,12 @@ Visual(
 
         // ── Dynamic canvas resize ───────────────────────────────
         function resizeCanvas() {
-            if (window.innerWidth <= 768) {
-                const size = Math.max(0, Math.min(window.innerWidth - 16, 600));
-                canvas.width = size;
-                canvas.height = size;
-            } else {
-                canvas.width = 600;
-                canvas.height = 600;
-            }
+            const size = Math.max(0, Math.min(window.innerWidth - 16, 600));
+            const pixels = Math.round(size * Number(resolution.value));
+            canvas.style.width = size + 'px';
+            canvas.width = pixels;
+            canvas.height = pixels;
+            renderDirty = true;
             if (preview) preview.resize(canvas.width, canvas.height);
         }
         resizeCanvas();

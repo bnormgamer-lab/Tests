@@ -1,0 +1,19 @@
+Rect(
+ id:"demo:visual:mandelbrot",width:960,height:600,
+ fill:Shader(body:[
+ Let("cx",E("1.68*pixel.uv_x-0.7")),
+ Let("cy",E("1.05*pixel.uv_y")),
+ Let("x",E("cx")),Let("y",E("cy")),Let("n",0),
+ Repeat(count:8,index:"i",while:E("x*x+y*y < 64"),code:[
+ Let("tx",E("x*x-y*y+cx")),
+ Let("ty",E("2*x*y+cy")),
+ Let("x",E("tx*tx-ty*ty+cx")),Let("y",E("2*tx*ty+cy")),
+ Let("n",E("i")),
+ ]),
+ Let("m",E("x*x+y*y")),Let("v",E("m >= 64")),
+ Let("t",E("0.55*(2*n+4-1.442695*ln(0.5*ln(max(m,64))))")),
+ Let("r",E("v*(0.5+0.5*cos(t+1.6))")),
+ Let("g",E("v*(0.5+0.5*cos(t+3.0))")),
+ Let("b",E("v*(0.5+0.5*cos(t+4.5))")),
+ ],r:"r",g:"g",b:"b")
+)
