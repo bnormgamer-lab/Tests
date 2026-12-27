@@ -141,7 +141,7 @@
                 <option>Interpreter</option><option>Compiled</option>
             </select>
             <select id="arithmetic" aria-label="Pixel arithmetic">
-                <option>Precise</option><option>Standard</option>
+                <option>Standard</option><option>Precise</option>
             </select>
             <button id="ordinary" disabled>View ordinary</button>
             <button id="stop-render">Stop rendering</button>
@@ -548,8 +548,8 @@ Visual(
         async function main() {
             let init, VisualPreview;
             try {
-                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js?v=c44917586f2e5266a9f9541cb63ef0bd8b7feca244cafeda2b22ffde727e237d'));
-                await init({ module_or_path: new URL('./demos-pkg/towers_demos_bg.wasm?v=c44917586f2e5266a9f9541cb63ef0bd8b7feca244cafeda2b22ffde727e237d', import.meta.url) });
+                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js?v=27da210fef54323ea687f7a0a66f733a4934dcb4df81b691c75c88e34306cd84'));
+                await init({ module_or_path: new URL('./demos-pkg/towers_demos_bg.wasm?v=27da210fef54323ea687f7a0a66f733a4934dcb4df81b691c75c88e34306cd84', import.meta.url) });
             } catch (error) {
                 statusEl.textContent = 'Preview unavailable';
                 problem('Could not initialize JavaScript or Wasm — ' + error);
@@ -651,8 +651,23 @@ Visual(
         }
         function passTime(sample) {
             if (!sample) return 'GPU pass pending';
-            if (Number.isFinite(sample.passNs)) return 'GPU pass ' + (sample.passNs / 1e6).toFixed(3) + ' ms';
+            if (sample.passStatus === 'measured' && Number.isFinite(sample.passNs) && sample.passNs > 0) return 'GPU pass ' + (sample.passNs / 1e6).toFixed(3) + ' ms';
             return 'GPU pass · ' + sample.passStatus;
+        }
+        function breakdown(sample) {
+            const {frame, requestMs, drawMs, passNs, variants} = sample;
+            const count = variants + (variants === 1 ? ' new pipeline' : ' new pipelines');
+            const lines = [
+                'Sample #' + frame + ' · request ' + ms(requestMs) + ' · ' + count,
+                'before draw ' + ms(requestMs - drawMs) + ' + completion ' + ms(drawMs),
+            ];
+            const measured = sample.passStatus === 'measured' && Number.isFinite(passNs) && passNs > 0;
+            const rest = drawMs - passNs / 1e6;
+            let detail = 'In completion · ' + passTime(sample);
+            if (measured && Number.isFinite(rest) && rest >= 0) {
+                detail += ' · remaining ' + rest.toFixed(3) + ' ms';
+            }
+            return lines.concat(detail);
         }
         function summary(data) {
             ordinary.disabled = !accepted;
@@ -668,15 +683,20 @@ Visual(
                     ' · ' + last.uses + ' Shader fills' + (data.stale ? ' · previous pixels' : '') : 'No verified frame',
             ];
             if (last && last.scene !== data.scene) info.push('Previous scene ' + last.scene);
-            if (data.error) info.push(data.error + ' · Canvas may be stale. Retry with One frame or use View ordinary.');
+            if (data.error) {
+                const hint = /scene programs|dedicated pipeline variants/.test(data.error)
+                    ? 'Switch to Interpreter to continue. Reopening the scene starts a fresh allowance.'
+                    : 'Retry with One frame or use View ordinary.';
+                info.push(data.error + ' · Canvas may be stale. ' + hint);
+            }
             if (data.ordinary) {
-                info.push('Original renderer. Return to comparison to measure.');
+                info.push('Interpreter with Standard arithmetic. Return to comparison to measure.');
             } else {
                 const samples = data[(data.arithmetic === 'Standard' ? 'Standard' : '') + data.mode];
                 const sample = samples?.latest;
-                if (sample) info.push('#' + sample.frame + ' · ' + passTime(sample) + ' · completion ' + ms(sample.drawMs));
+                if (sample) info.push(...breakdown(sample));
                 if (Number.isFinite(data.fps)) info.push(data.fps.toFixed(1) + ' warm fps');
-                info.push('Precise uses reference arithmetic. Standard uses native GPU arithmetic.');
+                info.push('Standard uses native GPU arithmetic. Precise uses protected reference operations. Results can differ.');
                 info.push('Both interpreter modes use direct operands.');
                 if (stopped) info.push('Choose a mode, then tap One frame. The picture stays frozen.');
             }
@@ -688,7 +708,7 @@ Visual(
             if (data.ordinary) return 'Ordinary preview · no comparison measurements.';
             const lines = [v ? 'Validation ' + ms(v.ms) + ' · Shader trials ' + ms(v.trialMs) +
                 ' (' + (v.trials - v.hits) + ' new, ' + v.hits + ' hits)' : 'Validation unavailable'];
-            for (const prefix of ['', 'Standard']) {
+            for (const prefix of ['Standard', '']) {
                 for (const name of ['Interpreter', 'Compiled']) {
                     const samples = data[prefix + name];
                     const label = name + ' · ' + (prefix || 'Precise');
@@ -711,7 +731,7 @@ Visual(
             if (a) lines.push('Unverified #' + a.frame + ' · waited ' + ms(a.waitMs) +
                 ' · source ' + ms(a.generationMs) + ' · module ' + ms(a.moduleMs) +
                 ' · pipeline ' + ms(a.pipelineMs) + ' · checked ' + ms(a.checkedMs));
-            lines.push('GPU pass covers colour rendering where a valid device clock is available. Completion includes submission and verification. The browser may use software rendering.');
+            lines.push('Request includes preparation and completion, excluding time queued for the renderer. Completion includes submission, rendering and verification. The GPU pass measures colour rendering where a valid device clock is available. Remaining time is the difference between clocks. The browser may use software rendering.');
             return lines.join('\n\n');
         }
 
