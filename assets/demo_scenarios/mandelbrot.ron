@@ -1,19 +1,105 @@
-Rect(
- id:"demo:visual:mandelbrot",width:960,height:600,
- fill:Shader(body:[
- Let("cx",E("1.68*pixel.uv_x-0.7")),
- Let("cy",E("1.05*pixel.uv_y")),
- Let("x",E("cx")),Let("y",E("cy")),Let("n",0),
- Repeat(count:8,index:"i",while:E("x*x+y*y < 64"),code:[
- Let("tx",E("x*x-y*y+cx")),
- Let("ty",E("2*x*y+cy")),
- Let("x",E("tx*tx-ty*ty+cx")),Let("y",E("2*tx*ty+cy")),
- Let("n",E("i")),
- ]),
- Let("m",E("x*x+y*y")),Let("v",E("m >= 64")),
- Let("t",E("0.55*(2*n+4-1.442695*ln(0.5*ln(max(m,64))))")),
- Let("r",E("v*(0.5+0.5*cos(t+1.6))")),
- Let("g",E("v*(0.5+0.5*cos(t+3.0))")),
- Let("b",E("v*(0.5+0.5*cos(t+4.5))")),
- ],r:"r",g:"g",b:"b")
+// First approach, then one full winding every four seconds. Keep both axes fixed.
+Visual(
+    id: "demo:visual:mandelbrot",
+    bind: [P(
+        body: [
+            // Hold for one second. Reach five doublings per second at t=3.
+            Let("ease", E("clamp(node.time - 1, 0, 2)")),
+            Let("travel", E("0.25 * ease * ease + max(0, node.time - 3)")),
+            // One pair at c=i multiplies the displacement by 4+4i.
+            // Eight pairs give a full turn at 2^20 magnification.
+            Let("depth", E("2 * (min(travel, 4) + max(0, travel - 4) % 4)")),
+            Let("span", E("1.6 * pow(2, -2.5 * depth)")),
+            Let("approach", E("1 - smoothstep(0, 1.2, depth)")),
+            Let("pairs", E("max(0, floor(depth - 1.75))")),
+
+            // z2 = -1+i + (1+2i)d + d², where d = c-i.
+            // Advance terms through the cubic only when d is small.
+            Let("dx", E("span")), Let("dy", E("2 * span")),
+            Let("qx", E("span * span")), Let("qy", 0),
+            Let("kx", 0), Let("ky", 0),
+            Repeat(count: 14, index: "j", while: E("j < pairs"), code: [
+                // First step at -1+i. Update highest power first.
+                Let("real", E("2 * (dx*qx - dy*qy - kx - ky)")),
+                Let("ky", E("2 * (dx*qy + dy*qx + kx - ky)")), Let("kx", E("real")),
+                Let("real", E("dx*dx - dy*dy - 2 * (qx + qy)")),
+                Let("qy", E("2 * (dx*dy + qx - qy)")), Let("qx", E("real")),
+                Let("real", E("span - 2 * (dx + dy)")),
+                Let("dy", E("2 * (dx - dy)")), Let("dx", E("real")),
+
+                // Second step at -i.
+                Let("real", E("2 * (dx*qx - dy*qy + ky)")),
+                Let("ky", E("2 * (dx*qy + dy*qx - kx)")), Let("kx", E("real")),
+                Let("real", E("dx*dx - dy*dy + 2*qy")),
+                Let("qy", E("2 * (dx*dy - qx)")), Let("qx", E("real")),
+                Let("real", E("span + 2 * dy")),
+                Let("dy", E("-2 * dx")), Let("dx", E("real")),
+            ]),
+            Let("shift", E("2 * (pairs - depth)")),
+            Let("detail", E("0.48 * max(0, 1 - depth/2.75)")),
+        ],
+        out: ["span", "approach", "dx", "dy", "qx", "qy", "kx", "ky", "shift", "detail"],
+    )],
+    visual: [Rect(width: 768, height: 768, fill: Shader(
+        body: [
+            // Fixed axes. Only the center and the common span change.
+            Let("u", E("pixel.uv_x - 0.46875 * approach")),
+            Let("v", E("-pixel.uv_y - 0.625 * approach")),
+            Let("cx", E("span * u")), Let("cy", E("1 + span * v")),
+
+            // Evaluate the seed by Horner's rule.
+            Let("tx", E("qx + kx*u - ky*v")), Let("ty", E("qy + kx*v + ky*u")),
+            Let("x", E("dx + tx*u - ty*v")), Let("y", E("dy + tx*v + ty*u")),
+            Let("tx", E("-1 + x*u - y*v")), Let("y", E("1 + x*v + y*u")), Let("x", E("tx")),
+            // Four z²+c steps per escape check. The largest checked
+            // orbit remains within f32 range for this view and radius.
+            Let("n", 0),
+            Repeat(count: 4, index: "i", while: E("x*x + y*y < 64"), code: [
+                Let("tx", E("x*x - y*y + cx")), Let("ty", E("2*x*y + cy")),
+                Let("x", E("tx*tx - ty*ty + cx")), Let("y", E("2*tx*ty + cy")),
+                Let("tx", E("x*x - y*y + cx")), Let("ty", E("2*x*y + cy")),
+                Let("x", E("tx*tx - ty*ty + cx")), Let("y", E("2*tx*ty + cy")),
+                Let("n", E("i")),
+            ]),
+            Let("m", E("x*x + y*y")),
+            // Smooth escape count relative to depth. Use the extra
+            // steps at the start to reveal detail around the main bulb.
+            Let("t", E("shift + 4*n + 7 - 1.442695 * ln(0.5 * ln(max(m, 4)))")),
+            Let("t", E("t - detail * max(0, t - 9)")),
+            // Color modulation only. The final keys fall to black
+            // before a change in the number of pairs can expose them.
+            Let("lit", E("(m >= 4) * (0.46 + 0.54*pow(0.5 + 0.5*cos(8.65*t + 0.8*sin(3*t)), 4))")),
+            Let("r", E("lit * ramp(t, [
+                (0, 0.002), (1.2, 0.003), (2.0, 0.007), (2.42, 0.009), (2.53, 0.008), (2.555, 0.042),
+                (2.58, 0.002), (2.7, 0.005), (3.0, 0.002), (3.28, 0.004), (3.38, 0.001), (3.405, 0.32),
+                (3.43, 0.009), (3.78, 0.034), (4.0, 0.69), (4.055, 0.979), (4.24, 0.952), (4.48, 0.792),
+                (4.575, 0.975), (4.62, 0.604), (5.3, 0.884), (6.2, 0.439), (6.55, 0.169), (6.69, 0.945),
+                (6.79, 0.083), (7.2, 0.024), (7.8, 0.004), (8.45, 0.007), (9.03, 0.047), (9.36, 0.779),
+                (9.58, 0.245), (10.0, 0.008), (10.28, 0.052), (10.7, 0.655), (11.22, 0.984), (11.55, 0.979),
+                (11.91, 0.352), (12.21, 0.034), (12.55, 0.008), (12.91, 0.089), (13.28, 0.028), (13.56, 0.007),
+                (13.87, 0)
+            ])")),
+            Let("g", E("lit * ramp(t, [
+                (0, 0.003), (1.2, 0.009), (2.0, 0.025), (2.42, 0.092), (2.53, 0.062), (2.555, 0.46),
+                (2.58, 0.045), (2.7, 0.122), (3.0, 0.242), (3.28, 0.385), (3.38, 0.143), (3.405, 0.862),
+                (3.43, 0.306), (3.78, 0.688), (4.0, 0.918), (4.055, 0.987), (4.24, 0.574), (4.48, 0.248),
+                (4.575, 0.827), (4.62, 0.185), (5.3, 0.103), (6.2, 0.018), (6.55, 0.004), (6.69, 0.204),
+                (6.79, 0.004), (7.2, 0.002), (7.8, 0.018), (8.45, 0.209), (9.03, 0.784), (9.36, 0.977),
+                (9.58, 0.792), (10.0, 0.077), (10.28, 0.013), (10.7, 0.069), (11.22, 0.497), (11.55, 0.818),
+                (11.91, 0.038), (12.21, 0.007), (12.55, 0.059), (12.91, 0.413), (13.28, 0.17), (13.56, 0.028),
+                (13.87, 0)
+            ])")),
+            Let("b", E("lit * ramp(t, [
+                (0, 0.015), (1.2, 0.046), (2.0, 0.115), (2.42, 0.321), (2.53, 0.206), (2.555, 0.78),
+                (2.58, 0.174), (2.7, 0.348), (3.0, 0.55), (3.28, 0.535), (3.38, 0.257), (3.405, 0.977),
+                (3.43, 0.521), (3.78, 0.744), (4.0, 0.806), (4.055, 0.847), (4.24, 0.143), (4.48, 0.074),
+                (4.575, 0.429), (4.62, 0.014), (5.3, 0.022), (6.2, 0.058), (6.55, 0.051), (6.69, 0.065),
+                (6.79, 0.037), (7.2, 0.035), (7.8, 0.091), (8.45, 0.508), (9.03, 0.851), (9.36, 0.964),
+                (9.58, 0.821), (10.0, 0.166), (10.28, 0.055), (10.7, 0.009), (11.22, 0.082), (11.55, 0.406),
+                (11.91, 0.044), (12.21, 0.046), (12.55, 0.211), (12.91, 0.55), (13.28, 0.29), (13.56, 0.063),
+                (13.87, 0)
+            ])")),
+        ],
+        r: "r", g: "g", b: "b",
+    ))],
 )

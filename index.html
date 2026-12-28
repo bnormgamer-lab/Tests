@@ -1,166 +1,296 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tower Defense — Visual RON Editor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101215">
+    <title>Towers · Shader gallery</title>
     <link rel="icon" href="data:,">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background: #1a1a24; color: #ccc; font-family: monospace; display: flex; height: 100vh; }
-        #editor-pane { width: 50%; padding: 16px; display: flex; flex-direction: column; }
-        #render-pane { width: 50%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: auto; background: #12121a; }
-        h2 { color: #88aaff; margin-bottom: 8px; font-size: 14px; }
-        #editor-container { flex: 1; display: flex; border: 1px solid #444; border-radius: 4px; overflow: hidden; position: relative; }
-        #editor-container.has-error { border-color: #ff4444; }
-        #line-numbers {
-            position: relative; min-width: 4ch; padding: 12px 6px 12px 6px; text-align: right;
-            background: #222; color: #555; font-size: 13px;
-            line-height: 1.4; overflow: hidden; user-select: none;
-            border-right: 1px solid #333; flex-shrink: 0;
+        :root {
+            color-scheme: dark;
+            --bg: #101215;
+            --surface: #1a1d21;
+            --ink: #f1f4f6;
+            --muted: #a6afb9;
+            --rule: #353a41;
+            --accent: #a6f0d2;
+            --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
         }
-        #line-numbers pre { margin: 0; font: inherit; line-height: inherit; position: relative; z-index: 1; }
-        #line-error-highlight {
-            position: absolute; left: 0; right: 0; height: 1.4em;
-            background: #3a1a1a; display: none; z-index: 0; pointer-events: none;
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+        [hidden], #warnings:empty, #selection-report:empty, #flash-warning:empty,
+        #page-problem:empty, #fields-panel:empty { display: none !important; }
+        header, main { width: min(1144px, 100% - 64px); margin-inline: auto; }
+        header, .brand, .actions, .view-tools, .time-controls, .subhead, .selector-row, .controls, .live, .queue {
+            display: flex; align-items: center; gap: 10px;
         }
-        #ron-input { min-width: 0; overflow: auto; }
-        textarea { flex: 1; background: #2a2a3a; color: #eee; border: none; padding: 12px; font-family: monospace; font-size: 13px; line-height: 1.4; resize: none; tab-size: 4; }
-        textarea:focus { outline: none; }
-        #editor-container:focus-within { border-color: #88aaff; }
-        #editor-container.has-error:focus-within { border-color: #ff6666; }
-        #warnings { margin-top: 8px; padding: 8px; background: #2a2a1a; border: 1px solid #664400; border-radius: 4px; font-size: 12px; color: #ffaa44; min-height: 40px; max-height: 100px; overflow-y: auto; }
-        #warnings:empty::before { content: "No warnings"; color: #555; }
-        #selection-report, #page-problem { max-height: 96px; overflow: auto; margin-top: 6px; font-size: 12px; }
-        #selection-report { color: #ffaa44; }
-        #selection-report:empty, #page-problem:empty, #flash-warning:empty { display: none; }
-        #flash-warning { margin-top: 6px; padding: 4px 8px; background: #2b2416; border: 1px solid #775522; border-radius: 4px; color: #ffd088; font-size: 12px; max-width: 600px; }
-        .warn-line { padding: 2px 0; }
-        .warn-line.is-error, #page-problem { color: #ff7777; }
-        #warnings .warn-line.clickable { cursor: pointer; text-decoration: underline; text-decoration-color: #664400; }
-        #warnings .warn-line.clickable:hover { text-decoration-color: currentColor; }
-        canvas { border: 1px solid #333; border-radius: 4px; max-width: 100%; touch-action: none; }
-        .controls { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-        button { background: #3a3a5a; color: #ccc; border: 1px solid #555; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-family: monospace; font-size: 12px; }
-        button:hover { background: #4a4a6a; }
-        select, input[type=text] { background: #2a2a3a; color: #eee; border: 1px solid #555; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 12px; }
-        select:focus, input[type=text]:focus { outline: none; border-color: #88aaff; }
-        #mod-input { width: 120px; }
-        #time-display { color: #88aaff; font-size: 12px; margin-top: 4px; }
-        #status { color: #aaa; font-size: 12px; margin-top: 4px; }
-        .selector-row { margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
-        .section-label { color: #666; font-size: 11px; min-width: 60px; }
-        .shortcuts { font-size: 11px; color: #444; margin-top: 4px; }
-        /* ── Mobile responsive ─────────────────────────────────────── */
-        @media (max-width: 768px) {
-            body { flex-direction: column-reverse; height: auto; min-height: 100vh; }
-            #editor-pane { width: 100%; padding: 8px; min-height: 40vh; }
-            #render-pane { width: 100%; padding: 8px; min-height: 45vh; }
-            canvas { width: 100%; height: auto; }
-            .selector-row { flex-wrap: wrap; }
+        header { min-height: 72px; border-bottom: 1px solid var(--rule); justify-content: space-between; }
+        .brand { font-size: 19px; letter-spacing: -.6px; font-weight: 720; }
+        .brand svg { color: var(--accent); }
+        h1 { margin: 0 0 0 6px; padding-left: 17px; border-left: 1px solid #40454d; color: #b2bbc4; font-size: 15px; font-weight: 480; letter-spacing: -.15px; }
+        button, select, input { font: inherit; color: inherit; min-width: 0; accent-color: var(--accent); }
+        button, select, input:not([type="range"],[type="checkbox"]) {
+            background: #25292e; border: 1px solid #42484e; min-height: 39px;
+            padding: 7px 11px; border-radius: 7px; max-width: 100%;
+        }
+        button, summary, input[type="range"], select, label:has(input[type="checkbox"]) { cursor: pointer; }
+        button { display: inline-flex; gap: 8px; justify-content: center; align-items: center; font-weight: 540; }
+        button:disabled, select:disabled { opacity: .52; cursor: default; }
+        button:enabled:hover, select:enabled:hover { background-color: #30363c; border-color: #626e77; }
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        button.accent { background: var(--accent); color: #112a22; border-color: transparent; }
+        button.accent:enabled:hover { background-color: #c1ffe6; }
+        button.icon { padding: 0; width: 40px; height: 40px; flex-shrink: 0; }
+        .icon svg, #open-editor svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        #open-editor { background: transparent; border-color: #363c42; }
+        #open-editor:hover, #back:hover { color: var(--accent); }
+        main { padding-block: 26px 52px; }
+        #render-pane { min-width: 0; display: grid; grid-template-columns: 600px minmax(0, 1fr); gap: clamp(22px, 3.6vw, 52px); }
+        .stage, aside { min-width: 0; }
+        .stage { align-self: start; }
+        .view-tools { gap: 8px; margin-bottom: 16px; }
+        #file-select { font-weight: 620; font-size: 16px; flex: 1; text-overflow: ellipsis; padding-left: 10px; height: 40px; }
+        #quick-zoom { color: var(--accent); border-color: #39574e; background: #192e29; }
+        #quick-zoom:enabled:hover { background: #29483f; }
+        #quick-zoom svg { height: 18px; width: 18px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+        canvas { display: block; max-width: 100%; height: auto; touch-action: none; outline: 1px solid #ffffff14; outline-offset: -1px; border-radius: 12px; background: #16191f; }
+        .time-controls { margin-top: 15px; gap: 14px; }
+        #time-slider { flex: 1; }
+        #time-display, .field-value, .live, #hybrid-value, #frame-stats { font: 13px var(--mono); font-variant-numeric: tabular-nums; }
+        #time-display { min-width: 7ch; text-align: right; }
+        #btn-pause { font-family: system-ui,sans-serif; font-size: 16px; }
+        #rate-select { padding-inline: 7px; }
+        input[type="range"] { width: 100%; margin: 0; min-height: 32px; }
+        .live { justify-content: space-between; color: var(--muted); padding: 14px 2px; flex-wrap: wrap; }
+        .live #frame-stats { color: var(--accent); }
+        .box, #editor-pane { background: var(--surface); border: 1px solid var(--rule); border-radius: 13px; }
+        .box { padding: 19px 20px; }
+        aside > * + * { margin-top: 14px; }
+        h2 { margin: 0; font-size: 17px; letter-spacing: -.25px; font-weight: 620; }
+        .subhead { justify-content: space-between; gap: 5px; }
+        .eyebrow { font-size: 12px; font-weight: 530; color: var(--muted); }
+        #status { font-size: 12px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+        .render-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 15px; }
+        .picker { display: grid; gap: 6px; color: #b3bdc5; font-size: 13px; }
+        .picker select { color: var(--ink); width: 100%; font-size: 14px; }
+        .pass { align-self: end; display: flex; gap: 8px; align-items: center; min-height: 39px; }
+        .pass input { height: 16px; width: 16px; margin: 0; }
+        .queue { grid-column: 1/-1; gap: 9px; }
+        .queue button { flex: 1; padding-inline: 4px; }
+        .picker.res { grid-row: 2; grid-column: 2; }
+        .pass, #presentation { grid-row: 3; }
+        .tip, .shortcuts, details p { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 10px 0 0; }
+        .tip { margin-top: 14px; }
+        #hybrid-controls { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+        #hybrid-value { color: var(--accent); margin-left: 5px; }
+        #hybrid-slots { grid-column: 1; }
+        #rerank-hybrid { grid-column: 2; grid-row: 1/3; }
+        #hybrid-budget { margin-top: 8px; grid-column: 1/-1; display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+        #hybrid-source-kib { width: 84px; }
+        #hybrid-source-range { font-size: 12px; color: var(--muted); }
+        #comparison, #measurements, #hybrid-groups { overflow-wrap: anywhere; white-space: pre-wrap; font: 12px/1.6 var(--mono); margin: 12px 0 0; color: #c8d1da; }
+        #comparison::first-line { color: var(--accent); }
+        #comparison.failed, #page-problem, .warn-line.is-error { color: #ff9891; }
+        details { margin: 13px 0 0; border-top: 1px solid var(--rule); padding: 12px 0 0; }
+        summary { color: #e3e8ea; font-weight: 540; }
+        summary::marker { color: var(--accent); }
+        summary:hover { color: var(--accent); }
+        #fields-panel { max-height: 340px; overflow: auto; scrollbar-gutter: stable; }
+        #fields-panel::before { display: block; content: "Scene fields"; font-size: 16px; font-weight: 620; padding-bottom: 10px; }
+        .field-row { display: grid; grid-template-columns: minmax(75px,.8fr) minmax(48px,1fr) auto 60px 36px; align-items: center; gap: 8px; padding: 4px 0; }
+        .field-row label { overflow-wrap: anywhere; font: 12px var(--mono); }
+        .field-value { color: var(--accent); }
+        .field-row button, .field-row input[type=number] { width: 100%; min-height: 34px; padding: 4px; font-size: 13px; }
+        .field-row button[aria-pressed=true] { background: var(--accent); color: var(--bg); }
+        #editor-pane { padding: 18px 20px; margin-top: 22px; }
+        #editor-pane summary { font-size: 16px; }
+        .selector-row { margin: 16px 0 12px; flex-wrap: wrap; }
+        .selector-row label { color: var(--muted); }
+        #id-select { flex: 1; text-overflow: ellipsis; }
+        #mod-input { width: 105px; }
+        #editor-container { height: min(56vh,560px); min-height: 260px; display: flex; background: #101316; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; position: relative; }
+        #editor-container:focus-within { border-color: var(--accent); }
+        #editor-container.has-error { border-color: #ff9891; }
+        #line-numbers, #ron-input { font: 13px/1.5 var(--mono); }
+        #line-numbers { position: relative; min-width: 4ch; padding: 12px 6px; text-align: right; color: #7e8a95; overflow: hidden; user-select: none; border-right: 1px solid var(--rule); flex-shrink: 0; }
+        #line-numbers pre { margin: 0; font: inherit; position: relative; z-index: 1; }
+        #line-error-highlight { position: absolute; left: 0; right: 0; height: 1.5em; background: #713535; display: none; }
+        #ron-input { min-width: 0; flex: 1; background: transparent; color: #e2e8ed; border: 0; padding: 12px; resize: none; tab-size: 4; outline: none; }
+        .controls { margin-top: 14px; flex-wrap: wrap; }
+        #warnings, #selection-report, #page-problem, #flash-warning { margin-top: 10px; overflow-wrap: anywhere; }
+        #warnings, #selection-report, #flash-warning { color: #ffd29a; font-size: 13px; }
+        #warnings { max-height: 120px; overflow-y: auto; }
+        .warn-line.clickable { text-decoration: underline; cursor: pointer; }
+        @media (max-width: 1099px) {
+            header, main { width: min(600px, 100% - 16px); }
+            #render-pane { grid-template-columns: minmax(0,1fr); gap: 6px; }
+            header { min-height: 60px; }
+            main { padding-top: 14px; }
+        }
+        @media (max-width: 540px) {
+            header { padding-inline: 4px; }
+            .brand { font-size: 16px; gap: 7px; }
+            h1 { font-size: 13px; padding-left: 8px; margin-left: 1px; }
+            .view-tools, .time-controls, .controls { gap: 6px; }
+            #quick-zoom span, #open-editor svg { display: none; }
+            #quick-zoom { width: 40px; height: 40px; flex-shrink: 0; padding: 0; }
+            #quick-zoom svg { width: 21px; height: 21px; }
+            #file-select { font-size: 14px; padding: 7px 3px; }
+            .view-tools { margin-bottom: 10px; }
+            .time-controls { margin-top: 10px; }
+            #time-display { font-size: 11px; }
+            #time-slider { width: 0; }
+            input[type=range] { min-height: 38px; }
+            .live { font-size: 12px; padding: 12px 3px; }
+            .box, #editor-pane { padding: 14px 12px; }
+            .render-controls { gap: 9px; }
+            #mod-input { width: 76px; }
+            .selector-row { display: grid; grid-template-columns: auto minmax(0,1fr); }
+            #mod-input, #id-select { width: 100%; }
+            .field-row { grid-template-columns: minmax(0,1fr) auto 64px 42px; border-top: 1px solid var(--rule); }
+            .field-row label { grid-column: 1/-1; }
+            .field-row button { min-height: 40px; }
+            .controls button { flex: 1; padding-inline: 8px; }
             .shortcuts { display: none; }
-            h2 { font-size: 13px; }
         }
-        .render-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-        .render-controls > * { min-height: 36px; }
-        #comparison, #timings, .render-controls { width: 100%; max-width: 600px; }
-        #comparison, #timings { margin-top: 6px; font: 12px/1.5 monospace; overflow-wrap: anywhere; }
-        #comparison { color: #afc5ff; white-space: pre-line; }
-        #comparison.failed { color: #ff908c; }
-        #timings summary { cursor: pointer; color: #88aaff; }
-        #timings pre { font: inherit; white-space: pre-wrap; margin: 6px 0; }
-        .render-controls button { padding-inline: 8px; }
-        .field-row input[type=range], .time-controls input[type=range], .selector-row select { min-width: 0; max-width: 100%; }
-        .time-controls { display: flex; align-items: center; gap: 8px; margin: 8px 0; width: 100%; max-width: 600px; }
-        .time-controls button { width: 32px; height: 28px; font-size: 16px; background: #333; color: #ccc; border: 1px solid #555; border-radius: 4px; cursor: pointer; padding: 0; }
-        .time-controls button:hover { background: #444; }
-        .time-controls input[type=range] { flex: 1; }
-        .time-controls #time-display { font-size: 12px; color: #888; min-width: 80px; }
-        .time-controls select { background: #333; color: #ccc; border: 1px solid #555; border-radius: 4px; padding: 2px 4px; font-size: 12px; }
-        /* Scroll long lists independently of the preview. Keep a row reachable on short screens. */
-        #fields-panel { width: 100%; max-width: 600px; max-height: 35vh; overflow: auto; }
-        #fields-panel:not(:empty) { min-height: 28px; }
-        .field-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-        .field-row label { color: #aaa; font-size: 12px; min-width: 80px; }
-        .field-row input[type=range] { flex: 1; }
-        .field-row .field-value { color: #88aaff; font-size: 12px; min-width: 40px; text-align: right; }
-        .field-row input[type=number] { width: 64px; color: #ddd; background: #1a1a2e; border: 1px solid #555; }
-        .field-row button { padding: 2px 6px; color: #88cc88; }
-        .field-row button[aria-pressed=true] { color: #ffaa44; }
+        @media (max-width: 350px) { h1 { display: none; } }
     </style>
 </head>
-<body>
-    <div id="editor-pane">
-        <h2>Visual RON Editor</h2>
-        <div class="selector-row">
-            <span class="section-label">File:</span>
-            <select id="file-select"></select>
-            <button id="btn-load">Load File...</button>
-            <input type="file" id="file-input" accept=".ron" style="display:none">
+<body data-zoom-gallery>
+    <header>
+        <div class="brand">
+            <svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="currentColor">
+                <path d="M2 11l8-4v18l-8 4zM12 6l8-4v23l-8 4zM22 13l8-4v16l-8 4z"/>
+            </svg>
+            Towers
+            <h1>Shader gallery</h1>
         </div>
-        <div class="selector-row">
-            <span class="section-label">Mod:</span>
-            <input type="text" id="mod-input" value="demo" spellcheck="false" autocomplete="off" aria-label="Source mod">
-            <span class="section-label">Visual ID:</span>
-            <select id="id-select"></select>
+        <button id="open-editor" aria-controls="editor-pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg> Edit RON</button>
+    </header>
+    <main>
+        <div id="render-pane">
+            <section class="stage" aria-label="Preview">
+                <div class="view-tools">
+                    <button id="previous" title="Previous scene" aria-label="Previous scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
+                    <select id="file-select" aria-label="Scene"></select>
+                    <button id="next" title="Next scene" aria-label="Next scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
+                    <button id="quick-zoom" title="Open Mandelbrot" aria-label="Open Mandelbrot">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="14.5" cy="12" r="7.5"/><circle cx="4" cy="12" r="3"/><circle cx="12" cy="3" r="2"/><circle cx="12" cy="21" r="2"/></svg>
+                        <span>Mandelbrot</span>
+                    </button>
+                </div>
+                <canvas id="gpu" width="600" height="600" aria-label="Live visual render"></canvas>
+                <div id="flash-warning" role="note" aria-live="polite"></div>
+                <div class="time-controls">
+                    <button id="btn-pause" class="icon accent" aria-label="Pause or play" title="Pause or play">⏸</button>
+                    <input type="range" id="time-slider" min="0" max="10" step="0.001" value="0" aria-label="Time in seconds">
+                    <span id="time-display">0.00s</span>
+                    <select id="rate-select" aria-label="Playback rate" title="Playback rate">
+                        <option value="0.25">0.25x</option>
+                        <option value="0.5">0.5x</option>
+                        <option value="1" selected>1x</option>
+                        <option value="2">2x</option>
+                        <option value="4">4x</option>
+                    </select>
+                    <button id="btn-reset-cam" class="icon" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3m0 6h6M4 9a8.5 8.5 0 1 1 0 7"/></svg></button>
+                </div>
+                <div class="live"><span id="display-info">Starting renderer…</span><span id="frame-stats"></span></div>
+                <div id="page-problem" role="alert"></div>
+                <div id="selection-report" aria-live="polite"></div>
+            </section>
+            <aside aria-label="Render settings">
+                <section class="box">
+                    <div class="subhead"><h2>Renderer</h2><span id="status">Loading…</span></div>
+                    <div class="render-controls">
+                        <label class="picker">Shader
+                            <select id="shader-mode" disabled aria-label="Shader rendering">
+                                <option>Interpreter</option><option>Compiled</option><option>Hybrid</option>
+                            </select>
+                        </label>
+                        <label class="picker">Arithmetic
+                            <select id="arithmetic" disabled aria-label="Pixel arithmetic" title="Standard uses native GPU arithmetic. Precise uses protected operations.">
+                                <option>Standard</option><option>Precise</option>
+                            </select>
+                        </label>
+                        <div class="picker reader-choice">
+                            <label for="dispatch">Dispatch</label>
+                            <select id="dispatch" disabled aria-label="Interpreter dispatch"
+                                title="Switch tests operation codes directly. Grouped first narrows the range. Compiled uses no reader.">
+                                <option>Switch</option><option>Grouped</option>
+                            </select>
+                        </div>
+                        <label class="pass"><input type="checkbox" id="measurement" disabled> Measure pass</label>
+                        <div class="queue">
+                            <button id="stop-render" disabled>Stop rendering</button>
+                            <button class="accent" id="one-frame" disabled>One frame</button>
+                        </div>
+                        <label class="picker res">Resolution
+                            <select id="resolution" aria-label="Render resolution">
+                                <option value="1">Full</option>
+                                <option value="0.5">Half</option>
+                                <option value="0.25">Quarter</option>
+                                <option value="hd">HD · 1080²</option>
+                                <option value="1440">1440 × 1440</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div id="hybrid-controls" hidden>
+                        <label for="hybrid-slots">Native slots <output id="hybrid-value" for="hybrid-slots"></output></label>
+                        <input id="hybrid-slots" type="range" min="0" step="1" aria-describedby="hybrid-hint">
+                        <button id="rerank-hybrid">Rank again</button>
+                        <div id="hybrid-budget">
+                            <label for="hybrid-source-kib">WGSL limit (KiB)</label>
+                            <input id="hybrid-source-kib" type="number" min="1" step="1" inputmode="numeric" aria-describedby="hybrid-source-range">
+                            <span id="hybrid-source-range"></span>
+                        </div>
+                    </div>
+                    <p class="tip">Stop rendering to compare settings on a frozen scene. Use One frame to draw each change.</p>
+                </section>
+                <section class="box">
+                    <h2>Frame details</h2>
+                    <div id="comparison" role="status"></div>
+                    <details id="hybrid-details" hidden>
+                        <summary>Selected programs and work estimates</summary>
+                        <p id="hybrid-hint">Zero uses the interpreter. Release the slider to choose a count. The source limit covers the whole mixed shader. A program that does not fit stays on the interpreter. Stop rendering and use One frame to compare the same picture. Rank again updates the selection on the next draw.</p>
+                        <p>Each group adds the visible screen boxes of all its uses and multiplies their area by a bound on instruction visits. This includes possible loops and branches. Clipping, overlap, early exits and the cost of each operation can change actual GPU work.</p>
+                        <pre id="hybrid-groups"></pre>
+                    </details>
+                    <details id="timings">
+                        <summary>Compilation and drawing times</summary>
+                        <pre id="measurements"></pre>
+                        <p>Browser times in ms. Validation includes Shader trials. Checked preparation includes ranking, source, module, pipeline and checks, excluding deliberate yields. Drivers can defer work until drawing. FPS counts verified warm frames while playing.</p>
+                    </details>
+                </section>
+                <section id="fields-panel" class="box" aria-label="Scene fields"></section>
+            </aside>
         </div>
-        <div id="editor-container">
-            <div id="line-numbers" aria-hidden="true">
-                <div id="line-error-highlight"></div>
-                <pre id="line-numbers-text"></pre>
+        <details id="editor-pane">
+            <summary>RON editor</summary>
+            <div class="selector-row">
+                <label for="mod-input">Mod</label>
+                <input type="text" id="mod-input" value="demo" spellcheck="false" autocomplete="off" aria-label="Source mod">
+                <label for="id-select">Visual ID</label>
+                <select id="id-select"></select>
             </div>
-            <textarea id="ron-input" spellcheck="false" wrap="off"></textarea>
-        </div>
-        <div id="warnings" aria-live="polite"></div>
-        <div id="selection-report" aria-live="polite"></div>
-        <div id="page-problem" role="alert"></div>
-        <div class="controls">
-            <button id="btn-compile">Compile (Ctrl+Enter)</button>
-            <button id="btn-save">Save RON (Ctrl+S)</button>
-            <button id="btn-reset-cam">Reset Camera</button>
-        </div>
-        <div class="shortcuts">Ctrl+Enter = compile | Ctrl+S = save | Scroll/pinch = zoom | Drag = pan | Dbl-click = reset camera</div>
-    </div>
-    <div id="render-pane">
-        <canvas id="gpu" width="600" height="600"></canvas>
-        <div id="flash-warning" role="note" aria-live="polite"></div>
-        <div class="time-controls">
-            <button id="btn-pause" title="Pause/Play">⏸</button>
-            <input type="range" id="time-slider" min="0" max="10" step="0.001" value="0">
-            <span id="time-display">t = 0.000s</span>
-            <select id="rate-select" title="Playback rate">
-                <option value="0.25">0.25x</option>
-                <option value="0.5">0.5x</option>
-                <option value="1" selected>1x</option>
-                <option value="2">2x</option>
-                <option value="4">4x</option>
-            </select>
-        </div>
-        <div class="render-controls">
-            <select id="shader-mode" aria-label="Shader rendering">
-                <option>Interpreter</option><option>Compiled</option>
-            </select>
-            <select id="arithmetic" aria-label="Pixel arithmetic">
-                <option>Standard</option><option>Precise</option>
-            </select>
-            <button id="ordinary" disabled>View ordinary</button>
-            <button id="stop-render">Stop rendering</button>
-            <button id="one-frame" disabled>One frame</button>
-            <select id="resolution" aria-label="Render resolution">
-                <option value="1">Full resolution</option>
-                <option value="0.5">Half resolution</option>
-                <option value="0.25">Quarter resolution</option>
-            </select>
-        </div>
-        <div id="comparison" role="status"></div>
-        <details id="timings">
-            <summary>Compilation and drawing times</summary>
-            <pre id="measurements"></pre>
-            <p>Browser times in ms. Validation includes Shader trials. Checked preparation includes source, module, pipeline and checks, excluding deliberate yields. Drivers can defer work until drawing. FPS counts verified warm frames while playing.</p>
+            <div id="editor-container">
+                <div id="line-numbers" aria-hidden="true">
+                    <div id="line-error-highlight"></div>
+                    <pre id="line-numbers-text"></pre>
+                </div>
+                <textarea id="ron-input" aria-label="RON source" spellcheck="false" wrap="off"></textarea>
+            </div>
+            <div id="warnings" aria-live="polite"></div>
+            <div class="controls">
+                <button class="accent" id="btn-compile" title="Ctrl+Enter">Compile</button>
+                <button id="btn-load">Load file</button>
+                <input type="file" id="file-input" accept=".ron" hidden>
+                <button id="btn-save" title="Ctrl+S">Save RON</button>
+                <button id="back">Back to scene</button>
+            </div>
+            <p class="shortcuts">Ctrl+Enter to compile · Ctrl+S to save · Drag to pan · Scroll or pinch to zoom · Double-click to reset the camera</p>
         </details>
-        <div id="fields-panel"></div>
-        <div id="status">Loading...</div>
-    </div>
+    </main>
 
     <script type="module">
         // ── Application state ───────────────────────────────────────
@@ -174,6 +304,10 @@
         let due = false;
         let accepted = false;
         let preview = null;
+        let desiredPixels = 0;
+        let configuredPixels = null;
+        let openingPreview = false;
+        let suspension = null;
         let playStartTime = performance.now();
         let compileTimer = null;
         let isPaused = false;
@@ -504,7 +638,36 @@ Visual(
                     cameraIntent: 'reset',
                     flashWarning: null,
                 };
+            if (document.body.hasAttribute('data-zoom-gallery')) prepareScene(key);
             applyLoadedEntry(key, entry, entry.text, intent);
+        }
+
+        // Apply a viewing preset only to a fresh, live public zoom. Preserve manual
+        // comparisons across scenes and restore the previous settings when leaving.
+        let manualSettings = false;
+        let previousSettings = null;
+        function prepareScene(key) {
+            const zoom = key === 'gallery:mandelbrot';
+            if (!zoom && previousSettings) {
+                const saved = previousSettings;
+                previousSettings = null;
+                if (!manualSettings) {
+                    mode.value = saved.mode;
+                    resolution.value = saved.resolution;
+                    resizeCanvas();
+                    applyShaderMode();
+                }
+            }
+            if (!zoom || stopped) return;
+            pausedTime = 0;
+            playStartTime = null;
+            supersededTime = null;
+            if (manualSettings || !preview || measurement.checked || previousSettings) return;
+            previousSettings = {mode: mode.value, resolution: resolution.value};
+            mode.value = 'Compiled';
+            resolution.value = 'hd';
+            resizeCanvas();
+            applyShaderMode();
         }
 
         function onFileChange() {
@@ -548,8 +711,16 @@ Visual(
         async function main() {
             let init, VisualPreview;
             try {
-                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js?v=27da210fef54323ea687f7a0a66f733a4934dcb4df81b691c75c88e34306cd84'));
-                await init({ module_or_path: new URL('./demos-pkg/towers_demos_bg.wasm?v=27da210fef54323ea687f7a0a66f733a4934dcb4df81b691c75c88e34306cd84', import.meta.url) });
+                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js?v=3d688b1836be81583b92be89c11267e6632780c5ff150252da8b031fa139478c'));
+                const wasm = await init({ module_or_path: new URL('./demos-pkg/towers_demos_bg.wasm?v=3d688b1836be81583b92be89c11267e6632780c5ff150252da8b031fa139478c', import.meta.url) });
+                const required = ['set_compiled', 'set_hybrid', 'set_hybrid_source_kib', 'rank_again', 'hybrid_ranking', 'set_native', 'set_grouped', 'set_measurement', 'render_status',
+                    'render_busy', 'render_can_submit'];
+                for (const name of required) {
+                    if (typeof VisualPreview.prototype[name] !== 'function' ||
+                        typeof wasm['visualpreview_' + name] !== 'function') {
+                        throw new Error('Missing preview binding ' + name);
+                    }
+                }
             } catch (error) {
                 statusEl.textContent = 'Preview unavailable';
                 problem('Could not initialize JavaScript or Wasm — ' + error);
@@ -557,15 +728,27 @@ Visual(
             }
             await loadGalleryManifest();
             try {
-                preview = await new VisualPreview(canvas, !!navigator.gpu);
+                resizeCanvas();
+                configuredPixels = desiredPixels;
+                openingPreview = true;
+                try {
+                    preview = await new VisualPreview(canvas, !!navigator.gpu);
+                } finally {
+                    openingPreview = false;
+                }
+                resizeCanvas();
+                preview.set_compiled(mode.value === 'Compiled');
+                preview.set_native(arithmetic.value === 'Standard');
+                measurement.disabled = false;
+                syncSelectors(JSON.parse(preview.render_status()));
             } catch (error) {
+                measurement.disabled = true;
                 statusEl.textContent = 'Preview unavailable';
                 problem('Could not initialize GPU — ' + error);
                 return;
             }
-            preview.set_compiled(mode.value === 'Compiled');
-            selectArithmetic();
-            statusEl.textContent = 'GPU initialized — SDF pipeline active';
+            mode.disabled = arithmetic.disabled = stopRender.disabled = false;
+            statusEl.textContent = 'Ready';
             if (revision === 0) {
                 const firstKey = entries.keys().next().value;
                 if (firstKey) await selectEntry(firstKey);
@@ -594,21 +777,110 @@ Visual(
             stopRender.textContent = stopped ? 'Resume rendering' : 'Stop rendering';
             oneFrame.disabled = !stopped;
         }
+        // Device loss retains its original diagnosis and request time across
+        // input changes and replacement. Consume that pause only once. A
+        // ticket or input revision can change while this same loss persists.
+        let pausedFailure = null;
+        // A slider edit supersedes the previous capture, even if its loss
+        // arrives later. A render_frame call can be deferred or refused.
+        let supersededTime = null;
+        function pauseAtFailure(state) {
+            if (state.time !== supersededTime) supersededTime = null;
+            const failure = state.deviceError ?? state.error;
+            if (failure && failure !== pausedFailure && Number.isFinite(state.time)) {
+                isPaused = true;
+                if (supersededTime === null) pausedTime = state.time;
+                btnPause.textContent = '▶';
+            }
+            pausedFailure = failure;
+        }
         stopRender.addEventListener('click', () => {
             setStopped(!stopped);
             if (stopped) preview?.stop_rendering();
             else preview?.retry_rendering();
         });
         oneFrame.addEventListener('click', () => {
+            const state = preview && JSON.parse(preview.render_status());
+            if (state) pauseAtFailure(state);
             if (!isPaused) btnPause.click();
-            preview?.retry_rendering();
+            // On a lost device the single request itself starts replacement
+            // after earlier deliveries finish. Never race two recovery attempts.
+            if (state && !state.lost) preview.retry_rendering();
             singleFrame = true;
         });
-        mode.addEventListener('change', () => {
-            singleFrame = false;
-            renderDirty = true;
-            preview?.set_compiled(mode.value === 'Compiled');
-        });
+        const arithmetic = document.getElementById('arithmetic');
+        const dispatch = document.getElementById('dispatch');
+        const measurement = document.getElementById('measurement');
+        const slotControls = document.getElementById('hybrid-controls');
+        const slotRange = document.getElementById('hybrid-slots');
+        const slotValue = document.getElementById('hybrid-value');
+        const rerank = document.getElementById('rerank-hybrid');
+        const rankingPanel = document.getElementById('hybrid-details');
+        const rankingText = document.getElementById('hybrid-groups');
+        const sourceKiB = document.getElementById('hybrid-source-kib');
+        const sourceRange = document.getElementById('hybrid-source-range');
+        let committedSlots;
+        let committedKiB;
+        let pressing = false;
+        let pointer = null;
+        let ranked = null;
+        let displayedRanks = null;
+
+        const displayInfo = document.getElementById('display-info');
+        const frameStats = document.getElementById('frame-stats');
+        function syncSelectors(state) {
+            displayInfo.textContent = state.backend + '  ·  ' + canvas.width + ' × ' + canvas.height;
+            frameStats.textContent = stopped ? 'Stopped' : isPaused ? 'Paused' :
+                Number.isFinite(state.fps) ? state.fps.toFixed(1) + ' fps' : '';
+            statusEl.textContent = state.error ? 'Check frame details' :
+                state.stage === 'verified' ? 'Verified' : state.stage;
+            mode.value = state.mode;
+            arithmetic.value = state.arithmetic;
+            dispatch.value = state.dispatch;
+            dispatch.disabled = state.mode === 'Compiled';
+            measurement.checked = state.measurement;
+            rankingPanel.hidden = slotControls.hidden = state.mode !== 'Hybrid';
+            if (committedKiB !== state.hybridSourceKiB) {
+                committedKiB = state.hybridSourceKiB;
+                sourceKiB.max = String(state.maxHybridSourceKiB);
+                sourceKiB.value = String(committedKiB);
+                sourceRange.textContent = '1–' + sourceKiB.max + ' KiB per module';
+            }
+            if (committedSlots !== state.slots) {
+                slotRange.max = String(state.maxHybridSlots);
+                committedSlots = state.slots;
+                slotRange.value = String(committedSlots);
+                showProposal();
+            }
+        }
+
+        function changeSetting(update) {
+            if (!preview) return;
+            try {
+                update();
+                singleFrame = false;
+                renderDirty = true;
+                nextStatus = 0;
+            } catch (error) {
+                problem(String(error));
+            }
+            syncSelectors(JSON.parse(preview.render_status()));
+        }
+        function applyShaderMode() {
+            const selected = mode.value;
+            changeSetting(() => {
+                if (selected === 'Hybrid') preview.set_hybrid(committedSlots);
+                else preview.set_compiled(selected === 'Compiled');
+            });
+        }
+        mode.addEventListener('change', applyShaderMode);
+        arithmetic.addEventListener('change', () => changeSetting(
+            () => preview.set_native(arithmetic.value === 'Standard')));
+        dispatch.addEventListener('change', () => changeSetting(
+            () => preview.set_grouped(dispatch.value === 'Grouped')));
+        measurement.addEventListener('change', () => changeSetting(
+            () => preview.set_measurement(measurement.checked)));
+
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 preview?.stop_rendering();
@@ -624,30 +896,104 @@ Visual(
             }
         });
 
-        let nextStatus = 0;
-
-        const arithmetic = document.getElementById('arithmetic');
-        const ordinary = document.getElementById('ordinary');
-        function selectArithmetic() {
-            singleFrame = false;
-            renderDirty = true;
-            preview?.set_native(arithmetic.value === 'Standard');
+        for (const control of [mode, resolution, arithmetic, dispatch, measurement]) {
+            control.addEventListener('change', () => { manualSettings = true; });
         }
-        arithmetic.addEventListener('change', selectArithmetic);
-        ordinary.addEventListener('click', () => {
-            if (!preview || !accepted) return;
-            singleFrame = false;
-            try {
-                preview.set_ordinary(!JSON.parse(preview.render_status()).ordinary);
-                renderDirty = true;
-                nextStatus = 0;
-            } catch (error) {
-                problem('Cannot reopen the accepted scene — ' + error);
-            }
-        });
 
+        function showProposal() {
+            const n = slotRange.valueAsNumber;
+            slotValue.textContent = String(n);
+            slotRange.setAttribute('aria-valuetext', n === 0 ? 'Interpreter only' : n + ' native slots');
+        }
+        function commitSlots() {
+            pointer = null;
+            pressing = false;
+            showProposal();
+            const n = slotRange.valueAsNumber;
+            if (committedSlots === n) return;
+            committedSlots = n;
+            if (mode.value === 'Hybrid') applyShaderMode();
+        }
+        slotRange.addEventListener('input', showProposal);
+        slotRange.addEventListener('pointerdown', e => {
+            if (!e.isPrimary || e.button !== 0) return;
+            pointer = e.pointerId;
+            if (e.isTrusted) slotRange.setPointerCapture(pointer);
+        });
+        slotRange.addEventListener('pointerup', e => {
+            if (pointer === e.pointerId) commitSlots();
+        });
+        slotRange.addEventListener('pointercancel', e => {
+            if (pointer !== e.pointerId) return;
+            pointer = null;
+            slotRange.value = String(committedSlots);
+            showProposal();
+        });
+        const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
+        slotRange.addEventListener('keydown', e => {
+            if (arrows.includes(e.key)) pressing = true;
+        });
+        slotRange.addEventListener('keyup', e => {
+            if (arrows.includes(e.key) || e.key === 'Enter') commitSlots();
+        });
+        slotRange.addEventListener('blur', commitSlots);
+        slotRange.addEventListener('change', () => {
+            if (pointer === null && !pressing) commitSlots();
+        });
+        sourceKiB.addEventListener('change', () => {
+            const kib = sourceKiB.valueAsNumber;
+            if (mode.value === 'Hybrid' && kib !== committedKiB && Number.isInteger(kib) &&
+                kib >= 1 && kib <= Number(sourceKiB.max)) {
+                changeSetting(() => preview.set_hybrid_source_kib(kib));
+            }
+            sourceKiB.value = String(committedKiB);
+        });
+        rerank.addEventListener('click', () => {
+            if (mode.value === 'Hybrid') changeSetting(() => preview.rank_again());
+        });
+        rankingPanel.addEventListener('toggle', () => { nextStatus = 0; });
+
+        // Fetch the potentially long report once per frozen rank identity.
+        // Later pictures can use a different subset of the same leaders.
+        function updateRanking(state) {
+            if (!rankingPanel.open || rankingPanel.hidden) return;
+            const sample = state.last;
+            if (ranked?.revision !== state.rankRevision) {
+                if (!state.last?.rankPicture || state.last.rankRevision !== state.rankRevision) {
+                    rankingText.textContent = 'Draw with at least one slot to rank this picture.';
+                    return;
+                }
+                ranked = JSON.parse(preview.hybrid_ranking());
+                displayedRanks = null;
+                if (!ranked || ranked.busy) {
+                    rankingText.textContent = ranked?.busy ? 'Preparing programs…' :
+                        'Draw with at least one slot to rank this picture.';
+                    return;
+                }
+                ranked.groups.sort((a, b) => a.work.length === b.work.length ?
+                    b.work.localeCompare(a.work) || a.first - b.first : b.work.length - a.work.length);
+            }
+            const mask = sample?.rankRevision === ranked.revision ? sample.usedRanks : 0;
+            if (displayedRanks === mask) return;
+            displayedRanks = mask;
+            const total = Number(ranked.work);
+            const lines = ['Ranked #' + ranked.picture + ' · ' + ranked.size.join('×') +
+                ' · ' + quantity(ranked.groups.length, 'group')];
+            for (const row of ranked.groups) {
+                const share = total ? (100 * Number(row.work) / total).toFixed(2) : '0';
+                const active = row.rank && mask & (1 << (row.rank - 1));
+                lines.push((row.rank || '–') + (active ? ' native' : '') + ' · ' + share + '% · ' + row.site +
+                    '\n  ' + quantity(row.uses, 'use') + ' · ' + row.visits + ' × ' + row.area + ' = ' + row.work);
+            }
+            rankingText.textContent = lines.join('\n');
+        }
+
+        let nextStatus = 0;
         function ms(n) {
             return Number.isFinite(n) && n >= 0 ? n.toFixed(2) + ' ms' : '—';
+        }
+        function quantity(n, noun) {
+            return n + ' ' + noun + (n === 1 ? '' : 's');
         }
         function passTime(sample) {
             if (!sample) return 'GPU pass pending';
@@ -656,7 +1002,7 @@ Visual(
         }
         function breakdown(sample) {
             const {frame, requestMs, drawMs, passNs, variants} = sample;
-            const count = variants + (variants === 1 ? ' new pipeline' : ' new pipelines');
+            const count = quantity(variants, 'new pipeline');
             const lines = [
                 'Sample #' + frame + ' · request ' + ms(requestMs) + ' · ' + count,
                 'before draw ' + ms(requestMs - drawMs) + ' + completion ' + ms(drawMs),
@@ -669,66 +1015,117 @@ Visual(
             }
             return lines.concat(detail);
         }
+        function selectedKey(data) {
+            const reader = data.mode === 'Compiled' ? '' : data.dispatch;
+            return data.arithmetic + reader + data.mode + (data.mode === 'Hybrid' ? data.slots : '');
+        }
+        function workload(record) {
+            const ranks = bits => Array.from({length: record.requestedSlots}, (_, i) => i + 1)
+                .filter(k => bits & (1 << (k - 1))).join(', ') || 'none';
+            const lines = [quantity(record.draws, 'draw') + ' · ' + quantity(record.nativeUses, 'native fill') + ' · ' +
+                record.interpretedUses + ' interpreted · ' + record.uploadBytes + ' extra upload bytes'];
+            if (record.mode === 'Hybrid') {
+                if (!record.requestedSlots) lines.push('0 slots · Interpreter baseline');
+                else lines.push(quantity(record.requestedSlots, 'slot') + ' requested · ' + record.availableSlots +
+                    ' available · ' + record.admittedSlots + ' admitted · ' + record.usedSlots + ' used',
+                    'Rank set ' + record.rankRevision + ' · picture #' + (record.rankPicture ?? '—') +
+                    ' · admitted ' + ranks(record.admittedRanks) + ' · used ' + ranks(record.usedRanks));
+                if (record.requestedSlots) {
+                    const total = BigInt(record.rankedWork || 0);
+                    const admitted = BigInt(record.admittedWork || 0);
+                    const share = total ? (Number((10000n * admitted + total / 2n) / total) / 100).toFixed(2) + '%' : 'unavailable';
+                    lines.push('Estimated work covered · ' + share + ' of ranked picture',
+                        'WGSL limit ' + record.hybridSourceKiB + ' KiB · largest candidate ' +
+                        record.hybridAttemptedBytes + ' bytes · mixed source used ' + record.hybridBytes + ' bytes');
+                }
+                if (record.fallback) lines.push('Fallback · ' + record.fallback);
+            }
+            return lines;
+        }
         function summary(data) {
-            ordinary.disabled = !accepted;
-            ordinary.textContent = data.ordinary ? 'Return to comparison' : 'View ordinary';
-            arithmetic.disabled = mode.disabled = data.ordinary;
+            syncSelectors(data);
             const last = data.last;
-            const requested = data.ordinary ? 'Ordinary · unmeasured' :
-                data.mode + ' · ' + data.arithmetic;
             const info = [
                 data.backend + ' · ' + canvas.width + '×' + canvas.height + ' · ' + data.scene,
-                'Requested ' + requested + ' · ' + data.stage,
-                last ? 'Verified #' + last.frame + ' · ' + last.mode + ' ' + (last.arithmetic || '') +
-                    ' · ' + last.uses + ' Shader fills' + (data.stale ? ' · previous pixels' : '') : 'No verified frame',
+                data.kind + ' · ' + data.mode + ' · ' + data.arithmetic + ' · ' +
+                    (data.mode === 'Compiled' ? 'No reader' : data.dispatch) + ' · ' + data.stage,
+                last ? 'Verified #' + last.frame + ' · ' + last.kind + ' · ' + last.mode + ' ' + last.arithmetic +
+                    ' · ' + quantity(last.uses, 'Shader fill') + ' · ' + quantity(last.programs, 'program') +
+                    ' · ' + (last.reader || 'No reader') +
+                    (data.stale ? ' · previous pixels' : '') : 'No verified frame',
             ];
+            if (data.issue) info.push('Last submission ' + data.issue.device + '/' + data.issue.request +
+                ' · ticket ' + data.issuedTicket + ' · ' + data.unverified.length + ' awaiting verification');
             if (last && last.scene !== data.scene) info.push('Previous scene ' + last.scene);
             if (data.error) {
                 const hint = /scene programs|dedicated pipeline variants/.test(data.error)
-                    ? 'Switch to Interpreter to continue. Reopening the scene starts a fresh allowance.'
-                    : 'Retry with One frame or use View ordinary.';
+                    ? 'Use Interpreter to continue. A new scene starts a fresh allowance.'
+                    : 'Retry with One frame.';
                 info.push(data.error + ' · Canvas may be stale. ' + hint);
             }
-            if (data.ordinary) {
-                info.push('Interpreter with Standard arithmetic. Return to comparison to measure.');
-            } else {
-                const samples = data[(data.arithmetic === 'Standard' ? 'Standard' : '') + data.mode];
-                const sample = samples?.latest;
-                if (sample) info.push(...breakdown(sample));
-                if (Number.isFinite(data.fps)) info.push(data.fps.toFixed(1) + ' warm fps');
-                info.push('Standard uses native GPU arithmetic. Precise uses protected reference operations. Results can differ.');
-                info.push('Both interpreter modes use direct operands.');
-                if (stopped) info.push('Choose a mode, then tap One frame. The picture stays frozen.');
-            }
+            if (last && !data.stale) info.push(...workload(last));
+            const sample = data[selectedKey(data)]?.latest;
+            if (data.measurement && sample && !data.stale && last?.measured &&
+                sample.ticket === last.ticket) info.push(...breakdown(sample));
+            if (Number.isFinite(data.fps)) info.push(data.fps.toFixed(1) + ' warm fps');
+            if (stopped) info.push('Choose settings, then select One frame to draw the frozen picture.');
             return info.join('\n');
         }
 
         function metrics(data) {
             const v = data.validation;
-            if (data.ordinary) return 'Ordinary preview · no comparison measurements.';
             const lines = [v ? 'Validation ' + ms(v.ms) + ' · Shader trials ' + ms(v.trialMs) +
                 ' (' + (v.trials - v.hits) + ' new, ' + v.hits + ' hits)' : 'Validation unavailable'];
-            for (const prefix of ['Standard', '']) {
-                for (const name of ['Interpreter', 'Compiled']) {
-                    const samples = data[prefix + name];
-                    const label = name + ' · ' + (prefix || 'Precise');
-                    if (!samples) { lines.push(label + ' · no verified frame'); continue; }
+            const costs = sample => 'ranking ' + ms(sample.rankingMs) + ' · source ' + ms(sample.generationMs) +
+                ' · module ' + ms(sample.moduleMs) + ' · pipeline ' + ms(sample.pipelineMs) +
+                ' · checked ' + ms(sample.checkedMs) + ' · completion ' + ms(sample.drawMs) +
+                ' · request ' + ms(sample.requestMs) + ' · ' + quantity(sample.reused, 'hit') +
+                ' · ' + quantity(sample.joined, 'pending join');
+            if (!data.measurement) {
+                lines.push('Pass timing off. Previous samples belong to their recorded request.');
+                if (data.unmeasured) {
+                    const {first, latest} = data.unmeasured;
+                    lines.push('First untimed #' + first.frame + ' · ' + costs(first),
+                        'Last untimed pass #' + latest.frame + ' · ' + costs(latest),
+                        'Input setup ' + ms(latest.setupMs), ...workload(latest));
+                }
+            }
+            lines.push('Device generation ' + data.deviceGeneration + ' · target generation ' +
+                data.surfaceGeneration + ' · run ' + data.run + ' · request ' + data.ticket +
+                ' · rank revision ' + data.rankRevision);
+            for (const prefix of ['Standard', 'Precise']) {
+                const names = ['Interpreter'];
+                for (let n = 0; n <= data.maxHybridSlots; n++) names.push('Hybrid' + n);
+                const cells = ['Switch', 'Grouped'].flatMap(reader => names.map(name => [name, reader]));
+                cells.push(['Compiled', '']);
+                for (const [name, reader] of cells) {
+                    const samples = data[prefix + reader + name];
+                    const label = name.replace('Hybrid', 'Hybrid ') + ' · ' + prefix + ' · ' + (reader || 'No reader');
+                    if (!samples) continue;
                     const {first, latest} = samples;
                     lines.push([
-                        label + ' · #' + latest.frame + ' · ' + latest.uses + ' fills · ' + latest.programs + ' programs',
+                        label + ' · #' + latest.frame + ' · ' + quantity(latest.uses, 'fill') + ' · ' + quantity(latest.programs, 'program'),
+                        'Ticket ' + latest.ticket + ' · run ' + latest.run + ' · ' + latest.size.join('×'),
+                        ...workload(latest),
                         passTime(latest) + ' · completion ' + ms(latest.drawMs) + ' · request ' + ms(latest.requestMs),
                         'First #' + first.frame + ' · pixel compilation ' + ms(first.pixelMs) + ' (' + first.pixels + ' new)',
+                        'Ranking ' + ms(first.rankingMs) + ' · ' + latest.hybridBytes + ' mixed source bytes',
                         'Source ' + ms(first.generationMs) + ' (' + first.generated + ' new)',
                         'Module ' + ms(first.moduleMs) + ' · pipeline ' + ms(first.pipelineMs),
+                        'Transport ' + ms(first.transportMs) + ' · input setup ' + ms(first.setupMs) +
+                            ' · yields ' + ms(first.yieldMs) + ' · admission ' + ms(first.admissionMs),
                         'Checked ' + ms(first.checkedMs) + ' · longest synchronous call ' + ms(first.longestMs),
-                        first.variants + ' new pipelines · ' + first.dedicated + ' dedicated · ' + first.reused + ' hits',
+                        quantity(first.variants, 'new pipeline') + ' · ' + first.dedicated + ' dedicated · ' + quantity(first.reused, 'hit') + ' · ' + quantity(first.joined, 'pending join'),
+                        'First yields ' + ms(first.yieldMs) + ' · submission ' + ms(first.issueMs),
                         'First completion ' + ms(first.drawMs) + ' · request ' + ms(first.requestMs),
-                        'Latest ' + latest.variants + ' new pipelines · ' + latest.reused + ' hits · checked ' + ms(latest.checkedMs)
+                        'Latest ' + quantity(latest.variants, 'new pipeline') + ' · ' + costs(latest),
+                        'New input sets ' + latest.inputSetups + ' · uploaded ' + latest.uploadBytes + ' bytes'
                     ].join('\n'));
                 }
             }
             const a = data.attempt;
-            if (a) lines.push('Unverified #' + a.frame + ' · waited ' + ms(a.waitMs) +
+            if (a) lines.push('Unverified #' + a.frame + ' · ticket ' + a.ticket + ' · draws ' +
+                (a.draws ?? 'not issued') + ' · waited ' + ms(a.waitMs) +
                 ' · source ' + ms(a.generationMs) + ' · module ' + ms(a.moduleMs) +
                 ' · pipeline ' + ms(a.pipelineMs) + ' · checked ' + ms(a.checkedMs));
             lines.push('Request includes preparation and completion, excluding time queued for the renderer. Completion includes submission, rendering and verification. The GPU pass measures colour rendering where a valid device clock is available. Remaining time is the difference between clocks. The browser may use software rendering.');
@@ -738,37 +1135,45 @@ Visual(
         function pollDrawing(timestamp) {
             preview.set_playback(!isPaused && !stopped);
             const failed = preview.render_failed();
+            let recover = false;
             if (failed && !stopped) setStopped(true);
             if (failed || stopped || timestamp >= nextStatus) {
                 nextStatus = timestamp + 200;
                 const state = JSON.parse(preview.render_status());
-                if (failed && Number.isFinite(state.time)) {
-                    isPaused = true;
-                    pausedTime = state.time;
-                    btnPause.textContent = '▶';
-                }
+                recover = singleFrame && state.lost;
+                if (failed || !state.lost) pauseAtFailure(state);
                 const text = summary(state);
+                updateRanking(state);
                 if (comparison.textContent !== text) comparison.textContent = text;
                 comparison.classList.toggle('failed', !!state.error);
                 const details = metrics(state);
                 if (measurements.textContent !== details) measurements.textContent = details;
             }
-            return !failed;
+            return !failed || recover;
         }
 
         function renderLoop(timestamp) {
-            const t = isPaused ? pausedTime : (timestamp - playStartTime) / 1000 * timeRate;
-            timeSlider.value = t;
-            timeDisplay.textContent = `t = ${t.toFixed(3)}s`;
             try {
-                // Coalesce inputs while a frame is pending. Scrubbing and field
-                // edits still draw while paused, but idle paused frames cost no GPU work.
-                if (!document.hidden && pollDrawing(timestamp) && (!stopped || singleFrame) && !preview.render_busy()) {
-                    if (!stopped) for (const animate of fieldAnimations) animate();
-                    if (singleFrame || renderDirty || !isPaused) {
-                        preview.render_frame(t);
-                        renderDirty = false;
-                        singleFrame = false;
+                const allowed = !document.hidden && pollDrawing(timestamp);
+                // Clock zero belongs to the first drawable frame, even after a slow fetch.
+                const t = isPaused ? pausedTime :
+                    playStartTime === null ? 0 : Math.max(0, timestamp - playStartTime) / 1000 * timeRate;
+                timeSlider.value = t;
+                timeDisplay.textContent = t.toFixed(2) + 's';
+                // One frame observes a fully idle boundary. Live work uses
+                // available capacity, including while an earlier draw verifies.
+                if (allowed && desiredPixels &&
+                    (!stopped || singleFrame) &&
+                    (singleFrame || renderDirty || !isPaused || fieldAnimations.length)) {
+                    const ready = singleFrame ? !preview.render_busy() : preview.render_can_submit();
+                    if (ready) {
+                        if (!stopped) for (const animate of fieldAnimations) animate();
+                        if (singleFrame || renderDirty || !isPaused) {
+                            if (!isPaused && playStartTime === null) playStartTime = timestamp;
+                            preview.render_frame(t);
+                            renderDirty = false;
+                            singleFrame = false;
+                        }
                     }
                 }
             } catch (error) {
@@ -783,18 +1188,20 @@ Visual(
         btnPause.addEventListener('click', () => {
             preview?.input_changed();
             if (isPaused) {
+                supersededTime = null;
                 playStartTime = performance.now() - pausedTime * 1000.0 / timeRate;
                 isPaused = false;
                 btnPause.textContent = '⏸';
             } else {
                 renderDirty = true;
-                pausedTime = (performance.now() - playStartTime) / 1000.0 * timeRate;
+                pausedTime = playStartTime === null ? 0 : (performance.now() - playStartTime) / 1000.0 * timeRate;
                 isPaused = true;
                 btnPause.textContent = '▶';
             }
         });
 
         timeSlider.addEventListener('input', () => {
+            supersededTime = preview ? JSON.parse(preview.render_status()).time : null;
             renderDirty = true;
             preview?.input_changed();
             pausedTime = parseFloat(timeSlider.value);
@@ -805,9 +1212,10 @@ Visual(
         });
 
         rateSelect.addEventListener('change', () => {
-            const currentTime = isPaused ? pausedTime : (performance.now() - playStartTime) / 1000.0 * timeRate;
+            const currentTime = isPaused || playStartTime === null ? pausedTime :
+                (performance.now() - playStartTime) / 1000.0 * timeRate;
             timeRate = parseFloat(rateSelect.value);
-            if (!isPaused) {
+            if (!isPaused && playStartTime !== null) {
                 playStartTime = performance.now() - currentTime * 1000.0 / timeRate;
             }
         });
@@ -1103,17 +1511,71 @@ Visual(
         // ── Dynamic canvas resize ───────────────────────────────
         function resizeCanvas() {
             const size = Math.max(0, Math.min(window.innerWidth - 16, 600));
-            const pixels = Math.round(size * Number(resolution.value));
+            const scale = resolution.value;
+            const fixed = scale === 'hd' ? 1080 : scale === '1440' ? 1440 : 0;
+            desiredPixels = size ? (fixed || Math.round(size * Number(scale))) : 0;
             canvas.style.width = size + 'px';
-            // Even assigning the current size clears the backing store.
-            if (canvas.width === pixels && canvas.height === pixels) return;
-            canvas.width = pixels;
-            canvas.height = pixels;
-            renderDirty = true;
-            if (preview) preview.resize(canvas.width, canvas.height);
+            // The pending constructor owns the initial backing store.
+            if (openingPreview) return;
+            const pixels = desiredPixels;
+            if (!pixels && preview) {
+                if (suspension) return;
+                // A positive configuration can still finish later, even with
+                // no animation callbacks. Observe only this suspension.
+                const observer = new MutationObserver(clear);
+                function clear() {
+                    if (suspension !== observer || desiredPixels) return;
+                    if (!canvas.width && !canvas.height) return;
+                    if (JSON.parse(preview.render_status()).backend === 'WebGPU') {
+                        canvas.getContext('webgpu').unconfigure();
+                    }
+                    if (canvas.width) canvas.width = 0;
+                    if (canvas.height) canvas.height = 0;
+                }
+                suspension = observer;
+                clear();
+                observer.observe(canvas, {attributeFilter: ['width', 'height']});
+            } else {
+                suspension?.disconnect();
+                suspension = null;
+                // Even assigning the current size clears the backing store.
+                if (canvas.width !== pixels) canvas.width = pixels;
+                if (canvas.height !== pixels) canvas.height = pixels;
+            }
+            // Attribute writes and the requested renderer size can diverge.
+            // In particular, always reconfigure after zero, even to the old size.
+            if (preview && configuredPixels !== pixels) {
+                configuredPixels = pixels;
+                renderDirty = true;
+                preview.resize(pixels, pixels);
+            }
         }
         resizeCanvas();
-        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('resize', () => resizeCanvas());
+
+        function stepScene(offset) {
+            const count = fileSelect.options.length;
+            if (!count) return;
+            fileSelect.selectedIndex = (fileSelect.selectedIndex + count + offset) % count;
+            onFileChange();
+        }
+        document.getElementById('previous').addEventListener('click', () => stepScene(-1));
+        document.getElementById('next').addEventListener('click', () => stepScene(1));
+        document.getElementById('quick-zoom').addEventListener('click', () => selectEntry('gallery:mandelbrot'));
+        const editor = document.getElementById('editor-pane');
+        document.getElementById('open-editor').addEventListener('click', () => {
+            editor.open = true;
+            editor.scrollIntoView({block: 'start'});
+            textarea.focus({preventScroll: true});
+        });
+        editor.addEventListener('toggle', () => {
+            if (editor.open) updateLineNumbers();
+        });
+        document.getElementById('back').addEventListener('click', () => {
+            editor.open = false;
+            window.scrollTo(0, 0);
+            fileSelect.focus({preventScroll: true});
+        });
 
         // ── Initialize line numbers and launch ──────────────────
 

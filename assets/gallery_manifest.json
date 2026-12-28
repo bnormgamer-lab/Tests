@@ -33,14 +33,14 @@
   },
   {
     "slug": "mandelbrot",
-    "title": "Mandelbrot (Repeat)",
+    "title": "Mandelbrot · Endless zoom",
     "group": "showcase",
     "mod": "demo",
     "path": "mandelbrot.ron",
     "visual_id": "demo:visual:mandelbrot",
     "camera": {
-      "width": 1000,
-      "height": 625,
+      "width": 768,
+      "height": 768,
       "center": [
         0,
         0
@@ -318,22 +318,6 @@
       "center": [
         0.0,
         0.0
-      ]
-    }
-  },
-  {
-    "slug": "infinite_atlas",
-    "title": "The Infinite Atlas",
-    "group": "showcase",
-    "mod": "demo",
-    "path": "infinite_atlas.ron",
-    "visual_id": "demo:visual:infinite_atlas",
-    "camera": {
-      "width": 930,
-      "height": 930,
-      "center": [
-        0,
-        0
       ]
     }
   }
