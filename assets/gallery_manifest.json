@@ -1,5 +1,21 @@
 [
   {
+    "slug": "lotus",
+    "title": "Two in the Current",
+    "group": "tidal",
+    "mod": "tidal",
+    "path": "lotus.ron",
+    "visual_id": "tidal:visual:lotus",
+    "camera": {
+      "width": 1032.0,
+      "height": 792.0,
+      "center": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  {
     "slug": "articulated_dragon",
     "title": "Articulated Dragon (legacy)",
     "group": "legacy",
@@ -106,22 +122,6 @@
     "camera": {
       "width": 834.0,
       "height": 636.0,
-      "center": [
-        0.0,
-        0.0
-      ]
-    }
-  },
-  {
-    "slug": "lotus",
-    "title": "Two in the Current",
-    "group": "tidal",
-    "mod": "tidal",
-    "path": "lotus.ron",
-    "visual_id": "tidal:visual:lotus",
-    "camera": {
-      "width": 1032.0,
-      "height": 792.0,
       "center": [
         0.0,
         0.0

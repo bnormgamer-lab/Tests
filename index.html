@@ -3,208 +3,374 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101215">
+    <meta name="theme-color" content="#0e1116">
     <title>Towers · Shader gallery</title>
     <link rel="icon" href="data:,">
     <style>
         :root {
             color-scheme: dark;
-            --bg: #101215;
-            --surface: #1a1d21;
-            --ink: #f1f4f6;
-            --muted: #a6afb9;
-            --rule: #353a41;
-            --accent: #a6f0d2;
+            --bg: #0e1116;
+            --panel: #181d24;
+            --control: #232a33;
+            --line: #313943;
+            --edge: #424e5d;
+            --text: #f3f6f9;
+            --sub: #b2becb;
+            --muted: #99a9bc;
+            --accent: #8de8cf;
+            --soft: #192f30;
+            --warning: #ffd494;
+            --error: #ff9d99;
             --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+            --tap: 44px;
+            --gap: 12px;
+            --pad: 14px;
         }
         * { box-sizing: border-box; }
-        body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
-        [hidden], #warnings:empty, #selection-report:empty, #flash-warning:empty,
-        #page-problem:empty, #fields-panel:empty { display: none !important; }
-        header, main { width: min(1144px, 100% - 64px); margin-inline: auto; }
-        header, .brand, .actions, .view-tools, .time-controls, .subhead, .selector-row, .controls, .live, .queue {
-            display: flex; align-items: center; gap: 10px;
+        body { margin: 0; color: var(--text); background: var(--bg); font: 14px/1.5 system-ui, sans-serif; }
+        [hidden], #warnings:empty, #selection-report:empty, #flash-warning:empty, #page-problem:empty,
+        #transition:empty, #frame-stats:empty, #fields-panel:empty, #comparison:empty { display: none !important; }
+        h1, h2, p, pre { margin: 0; }
+        h2, #editor-pane > summary { font-size: 17px; font-weight: 630; letter-spacing: -.025em; }
+        svg { flex: none; }
+        svg:not(.mark) {
+            width: 19px; height: 19px; fill: none; stroke: currentColor;
+            stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
         }
-        header { min-height: 72px; border-bottom: 1px solid var(--rule); justify-content: space-between; }
-        .brand { font-size: 19px; letter-spacing: -.6px; font-weight: 720; }
-        .brand svg { color: var(--accent); }
-        h1 { margin: 0 0 0 6px; padding-left: 17px; border-left: 1px solid #40454d; color: #b2bbc4; font-size: 15px; font-weight: 480; letter-spacing: -.15px; }
-        button, select, input { font: inherit; color: inherit; min-width: 0; accent-color: var(--accent); }
-        button, select, input:not([type="range"],[type="checkbox"]) {
-            background: #25292e; border: 1px solid #42484e; min-height: 39px;
-            padding: 7px 11px; border-radius: 7px; max-width: 100%;
+        h2 svg, .mark, #editor-pane svg { color: var(--accent); }
+        header, main { width: min(600px, 100% - 16px); margin-inline: auto; }
+        header, .brand, .view-tools, .stepper, .time-controls, .live, .subhead, h2,
+        .check, .measure-row, .queue, .actions, .controls, #hybrid-budget, summary {
+            display: flex; align-items: center; gap: 8px;
         }
-        button, summary, input[type="range"], select, label:has(input[type="checkbox"]) { cursor: pointer; }
-        button { display: inline-flex; gap: 8px; justify-content: center; align-items: center; font-weight: 540; }
-        button:disabled, select:disabled { opacity: .52; cursor: default; }
-        button:enabled:hover, select:enabled:hover { background-color: #30363c; border-color: #626e77; }
-        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        button.accent { background: var(--accent); color: #112a22; border-color: transparent; }
-        button.accent:enabled:hover { background-color: #c1ffe6; }
-        button.icon { padding: 0; width: 40px; height: 40px; flex-shrink: 0; }
-        .icon svg, #open-editor svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-        #open-editor { background: transparent; border-color: #363c42; }
-        #open-editor:hover, #back:hover { color: var(--accent); }
-        main { padding-block: 26px 52px; }
-        #render-pane { min-width: 0; display: grid; grid-template-columns: 600px minmax(0, 1fr); gap: clamp(22px, 3.6vw, 52px); }
-        .stage, aside { min-width: 0; }
+        .live, .subhead, .measure-row { justify-content: space-between; }
+        header { min-height: 64px; border-bottom: 1px solid var(--line); padding-inline: 4px; }
+        .brand { margin-right: auto; gap: 5px; font-size: 17px; font-weight: 700; letter-spacing: -.04em; }
+        h1 { color: var(--sub); font-size: 14px; font-weight: 470; letter-spacing: -.02em; }
+        h1::before { content: "/"; margin-inline: 3px 8px; color: #617081; }
+        main { padding-block: var(--gap) max(48px, env(safe-area-inset-bottom)); }
+        #render-pane { display: grid; gap: var(--gap); grid-template-columns: minmax(0,1fr); }
+        .stage, aside, .box, .picker { min-width: 0; }
         .stage { align-self: start; }
-        .view-tools { gap: 8px; margin-bottom: 16px; }
-        #file-select { font-weight: 620; font-size: 16px; flex: 1; text-overflow: ellipsis; padding-left: 10px; height: 40px; }
-        #quick-zoom { color: var(--accent); border-color: #39574e; background: #192e29; }
-        #quick-zoom:enabled:hover { background: #29483f; }
-        #quick-zoom svg { height: 18px; width: 18px; fill: none; stroke: currentColor; stroke-width: 1.2; }
-        canvas { display: block; max-width: 100%; height: auto; touch-action: none; outline: 1px solid #ffffff14; outline-offset: -1px; border-radius: 12px; background: #16191f; }
-        .time-controls { margin-top: 15px; gap: 14px; }
-        #time-slider { flex: 1; }
-        #time-display, .field-value, .live, #hybrid-value, #frame-stats { font: 13px var(--mono); font-variant-numeric: tabular-nums; }
-        #time-display { min-width: 7ch; text-align: right; }
-        #btn-pause { font-family: system-ui,sans-serif; font-size: 16px; }
-        #rate-select { padding-inline: 7px; }
-        input[type="range"] { width: 100%; margin: 0; min-height: 32px; }
-        .live { justify-content: space-between; color: var(--muted); padding: 14px 2px; flex-wrap: wrap; }
-        .live #frame-stats { color: var(--accent); }
-        .box, #editor-pane { background: var(--surface); border: 1px solid var(--rule); border-radius: 13px; }
-        .box { padding: 19px 20px; }
-        aside > * + * { margin-top: 14px; }
-        h2 { margin: 0; font-size: 17px; letter-spacing: -.25px; font-weight: 620; }
-        .subhead { justify-content: space-between; gap: 5px; }
-        .eyebrow { font-size: 12px; font-weight: 530; color: var(--muted); }
-        #status { font-size: 12px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
-        .render-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 15px; }
-        .picker { display: grid; gap: 6px; color: #b3bdc5; font-size: 13px; }
-        .picker select { color: var(--ink); width: 100%; font-size: 14px; }
-        .pass { align-self: end; display: flex; gap: 8px; align-items: center; min-height: 39px; }
-        .pass input { height: 16px; width: 16px; margin: 0; }
-        .queue { grid-column: 1/-1; gap: 9px; }
-        .queue button { flex: 1; padding-inline: 4px; }
-        .picker.res { grid-row: 2; grid-column: 2; }
-        .pass, #presentation { grid-row: 3; }
-        .tip, .shortcuts, details p { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 10px 0 0; }
-        .tip { margin-top: 14px; }
-        #hybrid-controls { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
-        #hybrid-value { color: var(--accent); margin-left: 5px; }
+        aside > * + *, #editor-pane { margin-top: var(--gap); }
+
+        button, select, input { min-width: 0; max-width: 100%; font: inherit; color: inherit; accent-color: var(--accent); }
+        button, select, input:is([type="text"],[type="number"]) {
+            background-color: var(--control); border: 1px solid var(--edge); border-radius: 9px;
+            padding: 7px 12px; min-height: var(--tap);
+        }
+        button, summary, input[type="range"], select, .check, input[type="checkbox"] { cursor: pointer; }
+        button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 560; }
+        button.icon { flex: none; width: var(--tap); height: var(--tap); padding: 0; }
+        button.accent, #one-frame:enabled, .field-row button[aria-pressed=true] {
+            background-color: var(--accent); border-color: transparent; color: #09231e;
+        }
+        select {
+            appearance: none; padding: 7px 28px 7px 10px; text-overflow: ellipsis;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23b9c7d3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-size: 16px; background-repeat: no-repeat; background-position: right 8px center;
+        }
+        input[type="range"] { width: 100%; margin: 0; min-height: var(--tap); }
+        input[type="checkbox"] { margin: 0; width: 18px; height: 18px; flex: none; }
+        button:disabled, select:disabled, .check:has(:disabled) { opacity: .56; cursor: default; }
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        button:active:enabled { filter: brightness(1.16); }
+        @media (hover: hover) {
+            button:enabled:hover, select:enabled:hover { background-color: #303a46; border-color: #657488; }
+            button.accent:enabled:hover, #one-frame:enabled:hover { background-color: #aeffe6; }
+            summary:hover, .check:hover, #open-editor:hover, #back:hover { color: var(--accent); }
+        }
+        @media (forced-colors: active) {
+            select { appearance: auto; padding-right: 4px; }
+        }
+        #open-editor { background-color: transparent; padding-inline: 10px; }
+        #open-editor svg, #quick-zoom span { display: none; }
+
+        .view-tools { margin-bottom: var(--gap); }
+        #file-select {
+            flex: 1; min-width: 0; font-size: 16px; font-weight: 620; letter-spacing: -.02em;
+            padding-left: 12px; background-color: var(--panel); border-color: var(--line);
+        }
+        #file-select option { color: var(--text); background: var(--panel); }
+        .stepper { gap: 0; }
+        .stepper button:first-child { border-radius: 9px 0 0 9px; }
+        .stepper button:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; }
+        .stepper button:focus-visible { z-index: 1; }
+        #quick-zoom { color: var(--accent); background-color: var(--soft); border-color: #355858; padding-inline: 10px; flex: none; }
+        #quick-zoom svg { width: 22px; height: 22px; stroke-width: 1.45; }
+        .viewport { position: relative; }
+        .viewport canvas {
+            display: block; max-width: 100%; height: auto; aspect-ratio: 1; touch-action: none;
+            outline: 1px solid #ffffff19; outline-offset: -1px; border-radius: 12px; background: #11161d;
+        }
+        .viewport .accelerated { position: absolute; inset: 0; width: 100%; pointer-events: none; }
+        .time-controls { margin-top: var(--gap); }
+        #time-slider { flex: 1; width: 0; }
+        #time-display, .field-value, .live, #hybrid-value {
+            font: 12px/1.45 var(--mono); font-variant-numeric: tabular-nums;
+        }
+        #time-display { min-width: 6ch; text-align: right; }
+        /* Media symbols otherwise use multicolor emoji on some platforms. */
+        #btn-pause, .field-row button { font-size: 0; }
+        #btn-pause::before, .field-row button::before {
+            content: ""; width: 14px; height: 16px; background: currentColor;
+            clip-path: polygon(7% 0, 100% 50%, 7% 100%);
+        }
+        #btn-pause[aria-label="Pause"]::before, .field-row button[aria-pressed="true"]::before {
+            clip-path: polygon(0 0,36% 0,36% 100%,64% 100%,64% 0,100% 0,100% 100%,0 100%);
+        }
+        #rate-select { padding-inline: 7px 23px; background-position: right 5px center; }
+        .live { padding: 12px 4px 4px; color: var(--sub); flex-wrap: wrap; overflow-wrap: anywhere; }
+        #auto-hint { margin: 0 0 12px; color: var(--sub); font-size: 13px; }
+        #camera-help { padding-inline: 4px; font-size: 12px; color: var(--muted); }
+        #frame-stats, #hybrid-value { color: var(--accent); }
+        #warnings, #selection-report, #flash-warning, #page-problem, #transition {
+            margin-top: 10px; padding: 9px 12px; font-size: 13px; overflow-wrap: anywhere;
+            border-radius: 7px; background: #332b21; color: var(--warning);
+        }
+        #transition { color: var(--accent); background: var(--soft); }
+        #page-problem { background: #3a2529; color: var(--error); }
+
+        .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: var(--pad); }
+        #status { color: var(--sub); font-size: 13px; overflow-wrap: anywhere; text-align: right; }
+        .render-controls, #interpreter-options, .selector-row {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+        }
+        .render-controls { margin-block: 14px; }
+        .render-controls > :first-child, .full { grid-column: 1/-1; }
+        .picker { display: grid; gap: 5px; font-size: 13px; color: var(--sub); }
+        .picker select { color: var(--text); width: 100%; font-size: 14px; }
+        .check { min-height: var(--tap); line-height: 1.4; align-self: end; }
+        summary { list-style: none; min-height: var(--tap); font-weight: 550; }
+        summary::-webkit-details-marker { display: none; }
+        summary::after {
+            content: ""; width: 7px; height: 7px; border-right: 1.8px solid var(--sub);
+            border-bottom: 1.8px solid var(--sub); margin: 0 5px 3px auto; flex: none; transform: rotate(45deg);
+        }
+        details[open] > summary::after { transform: rotate(225deg); margin-block: 4px 0; }
+        #interpreter-settings { border-block: 1px solid var(--line); }
+        #interpreter-settings summary::after { margin-left: 4px; }
+        #interpreter-profile { margin-left: auto; color: var(--accent); font-size: 13px; font-weight: 480; }
+        #interpreter-options { margin: 12px 0 16px; padding: 0; border: 0; min-width: 0; }
+        #interpreter-options .check { font-size: 13px; }
+        #group-note { color: var(--warning); margin: 0; }
+        .measure-row { margin-block: 6px; gap: 5px; flex-wrap: wrap; }
+        #presentation { font-size: 13px; padding-inline: 8px; }
+        .actions button, .queue button { flex: 1; padding-inline: 6px; }
+        #stop-render { flex-grow: 1.26; }
+        .tip, .shortcuts, details p, #hybrid-source-range {
+            font-size: 13px; line-height: 1.5; color: var(--sub); margin-top: 10px;
+        }
+        #interpreter-state { margin: 0; }
+        #hybrid-controls {
+            display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+            column-gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+        }
+        #hybrid-value { margin-left: 5px; }
         #hybrid-slots { grid-column: 1; }
         #rerank-hybrid { grid-column: 2; grid-row: 1/3; }
-        #hybrid-budget { margin-top: 8px; grid-column: 1/-1; display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+        #hybrid-budget { grid-column: 1/-1; gap: 6px 12px; flex-wrap: wrap; }
         #hybrid-source-kib { width: 84px; }
-        #hybrid-source-range { font-size: 12px; color: var(--muted); }
-        #comparison, #measurements, #hybrid-groups { overflow-wrap: anywhere; white-space: pre-wrap; font: 12px/1.6 var(--mono); margin: 12px 0 0; color: #c8d1da; }
+        #hybrid-source-range { margin: 0; }
+        #comparison, #measurements, #hybrid-groups {
+            overflow-wrap: anywhere; white-space: pre-wrap; font: 12.5px/1.65 var(--mono); color: #c9d3df; margin-top: 10px;
+        }
         #comparison::first-line { color: var(--accent); }
-        #comparison.failed, #page-problem, .warn-line.is-error { color: #ff9891; }
-        details { margin: 13px 0 0; border-top: 1px solid var(--rule); padding: 12px 0 0; }
-        summary { color: #e3e8ea; font-weight: 540; }
-        summary::marker { color: var(--accent); }
-        summary:hover { color: var(--accent); }
-        #fields-panel { max-height: 340px; overflow: auto; scrollbar-gutter: stable; }
-        #fields-panel::before { display: block; content: "Scene fields"; font-size: 16px; font-weight: 620; padding-bottom: 10px; }
-        .field-row { display: grid; grid-template-columns: minmax(75px,.8fr) minmax(48px,1fr) auto 60px 36px; align-items: center; gap: 8px; padding: 4px 0; }
-        .field-row label { overflow-wrap: anywhere; font: 12px var(--mono); }
-        .field-value { color: var(--accent); }
-        .field-row button, .field-row input[type=number] { width: 100%; min-height: 34px; padding: 4px; font-size: 13px; }
-        .field-row button[aria-pressed=true] { background: var(--accent); color: var(--bg); }
-        #editor-pane { padding: 18px 20px; margin-top: 22px; }
-        #editor-pane summary { font-size: 16px; }
-        .selector-row { margin: 16px 0 12px; flex-wrap: wrap; }
-        .selector-row label { color: var(--muted); }
-        #id-select { flex: 1; text-overflow: ellipsis; }
-        #mod-input { width: 105px; }
-        #editor-container { height: min(56vh,560px); min-height: 260px; display: flex; background: #101316; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; position: relative; }
+        #comparison.failed, #comparison.failed::first-line, .warn-line.is-error { color: var(--error); }
+        .frame details { border-top: 1px solid var(--line); margin-top: 12px; }
+        .frame details:last-child:not([open]) { margin-bottom: -8px; }
+        #measurements, #hybrid-groups { max-height: 55vh; overflow: auto; }
+
+        #fields-panel { max-height: 350px; overflow: auto; }
+        #fields-panel::before { content: "Scene fields"; font-size: 16px; font-weight: 620; }
+        .field-row {
+            display: grid; grid-template-columns: minmax(0,1fr) 28px 64px var(--tap);
+            align-items: center; gap: 4px 8px; padding: 8px 0;
+        }
+        .field-row + .field-row { border-top: 1px solid var(--line); }
+        .field-row label { grid-column: 1; font: 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+        .field-row input[type="range"] { grid-column: 1/3; }
+        .field-value { grid-area: 1/2/2/-1; text-align: right; color: var(--accent); overflow-wrap: anywhere; }
+        .field-row button, .field-row input[type=number] { width: 100%; padding: 4px; }
+
+        #editor-pane { padding-block: 7px; scroll-margin-top: 12px; }
+        #editor-pane[open] { padding-bottom: var(--pad); }
+        .selector-row { grid-template-columns: auto minmax(0,1fr); align-items: center; margin: 10px 0 12px; }
+        .selector-row label { color: var(--sub); }
+        #id-select, #mod-input { width: 100%; }
+        #editor-container {
+            height: min(56vh,560px); min-height: 250px; display: flex; overflow: hidden;
+            position: relative; background: var(--bg); border: 1px solid var(--edge); border-radius: 9px;
+        }
         #editor-container:focus-within { border-color: var(--accent); }
-        #editor-container.has-error { border-color: #ff9891; }
-        #line-numbers, #ron-input { font: 13px/1.5 var(--mono); }
-        #line-numbers { position: relative; min-width: 4ch; padding: 12px 6px; text-align: right; color: #7e8a95; overflow: hidden; user-select: none; border-right: 1px solid var(--rule); flex-shrink: 0; }
-        #line-numbers pre { margin: 0; font: inherit; position: relative; z-index: 1; }
-        #line-error-highlight { position: absolute; left: 0; right: 0; height: 1.5em; background: #713535; display: none; }
-        #ron-input { min-width: 0; flex: 1; background: transparent; color: #e2e8ed; border: 0; padding: 12px; resize: none; tab-size: 4; outline: none; }
+        #editor-container.has-error { border-color: var(--error); }
+        #line-numbers, #ron-input { font: 14px/1.5 var(--mono); padding-block: 12px; }
+        #line-numbers {
+            position: relative; min-width: 4ch; padding-inline: 6px; text-align: right; color: var(--muted);
+            overflow: hidden; user-select: none; border-right: 1px solid var(--line); flex-shrink: 0;
+        }
+        #line-numbers pre { font: inherit; position: relative; z-index: 1; }
+        #line-error-highlight { position: absolute; inset-inline: 0; height: 1.5em; background: #713535; display: none; }
+        #ron-input {
+            min-width: 0; flex: 1; background: transparent; color: #e2e8ed; caret-color: var(--accent);
+            border: 0; padding-inline: 12px; resize: none; tab-size: 4; outline: none;
+        }
+        #warnings { max-height: 150px; overflow: auto; }
+        .warn-line.clickable { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
         .controls { margin-top: 14px; flex-wrap: wrap; }
-        #warnings, #selection-report, #page-problem, #flash-warning { margin-top: 10px; overflow-wrap: anywhere; }
-        #warnings, #selection-report, #flash-warning { color: #ffd29a; font-size: 13px; }
-        #warnings { max-height: 120px; overflow-y: auto; }
-        .warn-line.clickable { text-decoration: underline; cursor: pointer; }
-        @media (max-width: 1099px) {
-            header, main { width: min(600px, 100% - 16px); }
-            #render-pane { grid-template-columns: minmax(0,1fr); gap: 6px; }
-            header { min-height: 60px; }
-            main { padding-top: 14px; }
+        .controls button { flex: 1 0 40%; padding-inline: 7px; }
+        .shortcuts { display: none; }
+        kbd { font: 12px var(--mono); color: var(--text); }
+
+        @media (pointer: coarse) {
+            select, .picker select, input:is([type="text"],[type="number"]), #line-numbers, #ron-input { font-size: 16px; }
         }
-        @media (max-width: 540px) {
-            header { padding-inline: 4px; }
-            .brand { font-size: 16px; gap: 7px; }
-            h1 { font-size: 13px; padding-left: 8px; margin-left: 1px; }
-            .view-tools, .time-controls, .controls { gap: 6px; }
-            #quick-zoom span, #open-editor svg { display: none; }
-            #quick-zoom { width: 40px; height: 40px; flex-shrink: 0; padding: 0; }
-            #quick-zoom svg { width: 21px; height: 21px; }
-            #file-select { font-size: 14px; padding: 7px 3px; }
-            .view-tools { margin-bottom: 10px; }
-            .time-controls { margin-top: 10px; }
+        @media (max-width: 579px) {
+            #quick-zoom svg { display: none; }
+            #quick-zoom span { display: block; }
+            #quick-zoom { font-size: 13px; padding-inline: 7px; }
+        }
+        @media (max-width: 429px) {
+            .brand { display: grid; grid-template-columns: auto 1fr; gap: 0 6px; line-height: 1.25; }
+            .mark { grid-row: span 2; }
+            h1 { grid-column: 2; font-size: 12px; }
+            h1::before { content: none; }
+        }
+        @media (max-width: 359px) {
+            .brand { font-size: 16px; }
+            .mark { width: 27px; }
+            #file-select { padding-left: 8px; }
+            #open-editor { font-size: 13px; padding-inline: 7px; }
+            .time-controls, .view-tools { gap: 5px; }
             #time-display { font-size: 11px; }
-            #time-slider { width: 0; }
-            input[type=range] { min-height: 38px; }
-            .live { font-size: 12px; padding: 12px 3px; }
-            .box, #editor-pane { padding: 14px 12px; }
-            .render-controls { gap: 9px; }
-            #mod-input { width: 76px; }
-            .selector-row { display: grid; grid-template-columns: auto minmax(0,1fr); }
-            #mod-input, #id-select { width: 100%; }
-            .field-row { grid-template-columns: minmax(0,1fr) auto 64px 42px; border-top: 1px solid var(--rule); }
-            .field-row label { grid-column: 1/-1; }
-            .field-row button { min-height: 40px; }
-            .controls button { flex: 1; padding-inline: 8px; }
-            .shortcuts { display: none; }
+            .check, #interpreter-profile, #presentation, .queue button { font-size: 13px; }
+            .field-row { gap: 4px; }
         }
-        @media (max-width: 350px) { h1 { display: none; } }
+        @media (min-width: 470px) {
+            :root { --gap: 16px; --pad: 18px; }
+            header { min-height: 68px; }
+            .brand { font-size: 20px; gap: 8px; }
+            h1 { font-size: 16px; }
+            h1::before { margin-inline: 6px 14px; }
+            #open-editor svg { display: block; }
+            #file-select { font-size: 19px; }
+            .view-tools, .time-controls { gap: 12px; }
+            #time-display, .live, #hybrid-value { font-size: 13px; }
+            #camera-help { font-size: 13px; }
+            .render-controls { grid-template-columns: repeat(3,minmax(0,1fr)); }
+            .render-controls > :first-child { grid-column: auto; }
+            #interpreter-options .check { font-size: 14px; }
+            .controls button { flex: 0 1 auto; padding-inline: 11px; }
+            #back { margin-left: auto; }
+            .shortcuts { display: block; }
+        }
+        @media (min-width: 580px) {
+            .selector-row { grid-template-columns: auto 116px auto minmax(0,1fr); }
+            #quick-zoom span { display: block; }
+        }
+        @media (min-width: 1024px) {
+            :root { --gap: 18px; --pad: 20px; }
+            header, main { width: min(1152px, 100% - 48px); }
+            header { min-height: 76px; }
+            main { padding-top: 24px; }
+            #render-pane { grid-template-columns: 600px minmax(0,1fr); gap: clamp(20px,3vw,40px); }
+            .render-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+            .render-controls > :first-child { grid-column: 1/-1; }
+            .live { padding-top: 16px; }
+            #editor-pane { margin-top: 24px; }
+        }
+        @media (min-width: 1135px) {
+            .render-controls { grid-template-columns: repeat(3,minmax(0,1fr)); }
+            .render-controls > :first-child { grid-column: auto; }
+        }
+        @media (min-width: 1024px) and (min-height: 880px) {
+            .stage { position: sticky; top: 16px; }
+        }
+        /* Keep room to scroll outside the pan and zoom surface on landscape phones. */
+        @media (orientation: landscape) and (max-height: 540px) {
+            :root { --gap: 8px; --pad: 14px; }
+            header { min-height: 56px; }
+            main { padding-top: 8px; }
+            .viewport { max-width: max(120px, calc(100svh - 174px)); margin-inline: auto; }
+            .time-controls, .view-tools { gap: 6px; }
+            .stage:has(#flash-warning:not(:empty)) .viewport { max-width: max(96px, calc(100svh - 215px)); }
+            #flash-warning { margin-top: 5px; padding: 5px 8px; }
+            #file-select { font-size: 16px; }
+        }
+        @media (orientation: portrait) and (max-height: 570px) {
+            .viewport { max-width: calc(100svh - 198px); margin-inline: auto; }
+        }
+        @media (min-width: 660px) and (max-height: 540px) {
+            header, main { width: min(980px, 100% - 24px); }
+            #render-pane { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: 14px; }
+            .render-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+            .render-controls > :first-child { grid-column: 1/-1; }
+        }
     </style>
 </head>
-<body data-zoom-gallery>
+<body data-zoom-gallery data-auto-backend>
     <header>
         <div class="brand">
-            <svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="currentColor">
-                <path d="M2 11l8-4v18l-8 4zM12 6l8-4v23l-8 4zM22 13l8-4v16l-8 4z"/>
+            <svg class="mark" viewBox="0 0 36 36" width="32" height="32" fill="currentColor" stroke="none" aria-hidden="true">
+                <path d="m2 13 5-3 5 3-5 3zm11-7 5-3 5 3-5 3zm11 10 5-3 5 3-5 3z"/>
+                <path d="M2 15l4 2.4V31l-4-2.5zm11-7 4 2.4V33l-4-2.5zm11 10 4 2.4V31l-4-2.5z" opacity=".55"/>
+                <path d="M8 17.4l4-2.4v13.5L8 31zm11-7L23 8v22.5L19 33zm11 10 4-2.4v10.5L30 31z"/>
             </svg>
             Towers
             <h1>Shader gallery</h1>
         </div>
+        <button id="quick-zoom" title="Open Mandelbrot" aria-label="Open Mandelbrot">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0-7-9-7-12-1a4 4 0 1 0 0 6c3 6 12 6 12-1l-2-2z"/><circle cx="11" cy="4" r="2"/><circle cx="11" cy="20" r="2"/></svg>
+            <span>Mandelbrot</span>
+        </button>
         <button id="open-editor" aria-controls="editor-pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg> Edit RON</button>
     </header>
     <main>
         <div id="render-pane">
-            <section class="stage" aria-label="Preview">
+            <section class="stage" aria-label="Scene preview">
                 <div class="view-tools">
-                    <button id="previous" title="Previous scene" aria-label="Previous scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
-                    <select id="file-select" aria-label="Scene"></select>
-                    <button id="next" title="Next scene" aria-label="Next scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
-                    <button id="quick-zoom" title="Open Mandelbrot" aria-label="Open Mandelbrot">
-                        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="14.5" cy="12" r="7.5"/><circle cx="4" cy="12" r="3"/><circle cx="12" cy="3" r="2"/><circle cx="12" cy="21" r="2"/></svg>
-                        <span>Mandelbrot</span>
-                    </button>
+                    <select id="file-select" aria-label="Scene"><option disabled selected value="">Loading scenes…</option></select>
+                    <div class="stepper">
+                        <button id="previous" title="Previous scene" aria-label="Previous scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
+                        <button id="next" title="Next scene" aria-label="Next scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
+                    </div>
                 </div>
-                <canvas id="gpu" width="600" height="600" aria-label="Live visual render"></canvas>
+                <div class="viewport">
+                    <canvas id="gpu" width="600" height="600" aria-label="Live visual render" aria-describedby="camera-help"></canvas>
+                </div>
                 <div id="flash-warning" role="note" aria-live="polite"></div>
                 <div class="time-controls">
-                    <button id="btn-pause" class="icon accent" aria-label="Pause or play" title="Pause or play">⏸</button>
+                    <button id="btn-pause" class="icon accent" aria-label="Pause" title="Pause or play">⏸︎</button>
                     <input type="range" id="time-slider" min="0" max="10" step="0.001" value="0" aria-label="Time in seconds">
                     <span id="time-display">0.00s</span>
                     <select id="rate-select" aria-label="Playback rate" title="Playback rate">
-                        <option value="0.25">0.25x</option>
-                        <option value="0.5">0.5x</option>
-                        <option value="1" selected>1x</option>
-                        <option value="2">2x</option>
-                        <option value="4">4x</option>
+                        <option value="0.25">0.25×</option>
+                        <option value="0.5">0.5×</option>
+                        <option value="1" selected>1×</option>
+                        <option value="2">2×</option>
+                        <option value="4">4×</option>
                     </select>
-                    <button id="btn-reset-cam" class="icon" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3m0 6h6M4 9a8.5 8.5 0 1 1 0 7"/></svg></button>
+                    <button id="btn-reset-cam" class="icon" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V4m0 6h6M4 9a8.5 8.5 0 1 1 0 7"/></svg></button>
                 </div>
-                <div class="live"><span id="display-info">Starting renderer…</span><span id="frame-stats"></span></div>
+                <div class="live">
+                    <span id="display-info">Starting renderer…</span>
+                    <span id="frame-stats"></span>
+                </div>
+                <p id="camera-help">Drag to pan · Scroll or pinch to zoom</p>
+                <div id="transition" role="status"></div>
                 <div id="page-problem" role="alert"></div>
                 <div id="selection-report" aria-live="polite"></div>
             </section>
             <aside aria-label="Render settings">
                 <section class="box">
-                    <div class="subhead"><h2>Renderer</h2><span id="status">Loading…</span></div>
+                    <div class="subhead">
+                        <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>Renderer</h2>
+                        <span id="status">Loading…</span>
+                    </div>
                     <div class="render-controls">
-                        <label class="picker">Shader
+                        <label class="picker">Shader mode
                             <select id="shader-mode" disabled aria-label="Shader rendering">
+                                <option value="Auto" selected>Auto</option>
                                 <option>Interpreter</option><option>Compiled</option><option>Hybrid</option>
                             </select>
                         </label>
@@ -213,18 +379,6 @@
                                 <option>Standard</option><option>Precise</option>
                             </select>
                         </label>
-                        <div class="picker reader-choice">
-                            <label for="dispatch">Dispatch</label>
-                            <select id="dispatch" disabled aria-label="Interpreter dispatch"
-                                title="Switch tests operation codes directly. Grouped first narrows the range. Compiled uses no reader.">
-                                <option>Switch</option><option>Grouped</option>
-                            </select>
-                        </div>
-                        <label class="pass"><input type="checkbox" id="measurement" disabled> Measure pass</label>
-                        <div class="queue">
-                            <button id="stop-render" disabled>Stop rendering</button>
-                            <button class="accent" id="one-frame" disabled>One frame</button>
-                        </div>
                         <label class="picker res">Resolution
                             <select id="resolution" aria-label="Render resolution">
                                 <option value="1">Full</option>
@@ -234,6 +388,64 @@
                                 <option value="1440">1440 × 1440</option>
                             </select>
                         </label>
+                    </div>
+                    <p id="auto-hint">Auto starts on Interpreter, then switches to Hybrid for the two highest-ranked programs. One frame uses Interpreter.</p>
+                    <details id="interpreter-settings">
+                        <summary>Interpreter settings<span id="interpreter-profile"></span></summary>
+                        <form id="interpreter-form" autocomplete="off">
+                            <p id="interpreter-state" role="status">Waiting for the renderer…</p>
+                            <fieldset id="interpreter-options" disabled aria-label="Interpreter configuration">
+                                <label class="picker full">Preset
+                                    <select id="interpreter-preset">
+                                        <option value="pg19a">PG.19a</option>
+                                        <option value="pg21">PG.21 stock</option>
+                                        <option value="adreno">Adreno</option>
+                                        <option value="amd">AMD</option>
+                                        <option value="custom" disabled>Custom</option>
+                                    </select>
+                                </label>
+                                <div class="picker reader-choice">
+                                    <label for="dispatch">Dispatch</label>
+                                    <select id="dispatch" disabled aria-label="Interpreter dispatch"
+                                        title="Switch tests operation codes directly. Grouped first narrows the range.">
+                                        <option>Switch</option><option>Grouped</option>
+                                    </select>
+                                </div>
+                                <label class="picker">Groups
+                                    <select id="interpreter-groups" aria-describedby="group-note">
+                                        <option value="stock">Stock</option><option>12</option><option>20</option><option>28</option>
+                                    </select>
+                                </label>
+                                <p id="group-note" class="full" hidden>Only the stock tree works with fusion off. The other trees reserve a group for fused operations.</p>
+                                <label class="picker">Instruction words
+                                    <select id="interpreter-words"><option>2</option><option>3</option></select>
+                                </label>
+                                <label class="picker">Physical locals
+                                    <select id="interpreter-locals"></select>
+                                </label>
+                                <label class="picker">Stack cache
+                                    <select id="interpreter-stack">
+                                        <option value="0">Off</option><option value="1">Top 1</option><option value="2">Top 2</option>
+                                    </select>
+                                </label>
+                                <label class="check"><input type="checkbox" id="interpreter-fusion">Arithmetic pair fusion</label>
+                                <label class="check"><input type="checkbox" id="compact-load">Compact local loads</label>
+                                <label class="check"><input type="checkbox" id="compact-store">Compact local stores</label>
+                                <label class="check"><input type="checkbox" id="direct-inputs">Direct operands</label>
+                                <label class="check"><input type="checkbox" id="direct-writers">Direct destinations</label>
+                                <div class="actions full">
+                                    <button id="revert-interpreter" type="button" disabled>Revert</button>
+                                    <button id="apply-interpreter" class="accent" type="submit" disabled>Apply settings</button>
+                                </div>
+                            </fieldset>
+                        </form>
+                    </details>
+                    <div class="measure-row">
+                        <label class="check"><input type="checkbox" id="measurement" disabled>Measure GPU pass and FPS</label>
+                    </div>
+                    <div class="queue">
+                        <button id="stop-render" disabled>Stop rendering</button>
+                        <button id="one-frame" disabled>One frame</button>
                     </div>
                     <div id="hybrid-controls" hidden>
                         <label for="hybrid-slots">Native slots <output id="hybrid-value" for="hybrid-slots"></output></label>
@@ -245,31 +457,32 @@
                             <span id="hybrid-source-range"></span>
                         </div>
                     </div>
-                    <p class="tip">Stop rendering to compare settings on a frozen scene. Use One frame to draw each change.</p>
+                    <p class="tip">Stop rendering to freeze a scene. Use One frame to compare settings at the same instant.</p>
                 </section>
-                <section class="box">
-                    <h2>Frame details</h2>
-                    <div id="comparison" role="status"></div>
+                <section id="fields-panel" class="box" aria-label="Scene fields"></section>
+                <section class="box frame">
+                    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-9 2 2h3"/></svg>Frame details</h2>
+                    <div id="comparison"></div>
+                    <p id="backend-note" class="tip" hidden></p>
                     <details id="hybrid-details" hidden>
                         <summary>Selected programs and work estimates</summary>
-                        <p id="hybrid-hint">Zero uses the interpreter. Release the slider to choose a count. The source limit covers the whole mixed shader. A program that does not fit stays on the interpreter. Stop rendering and use One frame to compare the same picture. Rank again updates the selection on the next draw.</p>
-                        <p>Each group adds the visible screen boxes of all its uses and multiplies their area by a bound on instruction visits. This includes possible loops and branches. Clipping, overlap, early exits and the cost of each operation can change actual GPU work.</p>
+                        <p id="hybrid-hint">Zero slots uses the interpreter. Release the slider to choose a count. The source limit covers the whole mixed shader. Programs that don’t fit stay on the interpreter. Rank again updates the selection on the next draw.</p>
+                        <p>For each group, the renderer adds the screen areas of its visible uses and multiplies by the maximum instruction visits. Overlap, clipping, early exits and the cost of each operation affect actual GPU work.</p>
                         <pre id="hybrid-groups"></pre>
                     </details>
                     <details id="timings">
                         <summary>Compilation and drawing times</summary>
                         <pre id="measurements"></pre>
-                        <p>Browser times in ms. Validation includes Shader trials. Checked preparation includes ranking, source, module, pipeline and checks, excluding deliberate yields. Drivers can defer work until drawing. FPS counts verified warm frames while playing.</p>
+                        <p>Browser times are in milliseconds. Validation includes shader trials. Checked preparation includes ranking, source, module, pipeline and checks. It excludes deliberate yields. Drivers can defer work until drawing. FPS counts verified warm frames during playback.</p>
                     </details>
                 </section>
-                <section id="fields-panel" class="box" aria-label="Scene fields"></section>
             </aside>
         </div>
-        <details id="editor-pane">
-            <summary>RON editor</summary>
+        <details id="editor-pane" class="box">
+            <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg>RON editor</summary>
             <div class="selector-row">
                 <label for="mod-input">Mod</label>
-                <input type="text" id="mod-input" value="demo" spellcheck="false" autocomplete="off" aria-label="Source mod">
+                <input type="text" id="mod-input" value="demo" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="Source mod">
                 <label for="id-select">Visual ID</label>
                 <select id="id-select"></select>
             </div>
@@ -278,7 +491,7 @@
                     <div id="line-error-highlight"></div>
                     <pre id="line-numbers-text"></pre>
                 </div>
-                <textarea id="ron-input" aria-label="RON source" spellcheck="false" wrap="off"></textarea>
+                <textarea id="ron-input" aria-label="RON source" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" wrap="off"></textarea>
             </div>
             <div id="warnings" aria-live="polite"></div>
             <div class="controls">
@@ -288,7 +501,7 @@
                 <button id="btn-save" title="Ctrl+S">Save RON</button>
                 <button id="back">Back to scene</button>
             </div>
-            <p class="shortcuts">Ctrl+Enter to compile · Ctrl+S to save · Drag to pan · Scroll or pinch to zoom · Double-click to reset the camera</p>
+            <p class="shortcuts"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to compile · <kbd>Ctrl</kbd> + <kbd>S</kbd> to save</p>
         </details>
     </main>
 
@@ -308,9 +521,9 @@
         let configuredPixels = null;
         let openingPreview = false;
         let suspension = null;
-        let playStartTime = performance.now();
+        let playStartTime = null;
         let compileTimer = null;
-        let isPaused = false;
+        let isPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let pausedTime = 0.0;
         let timeRate = 1.0;
         let lastLineCount = -1;
@@ -318,7 +531,8 @@
 
         const textarea = document.getElementById('ron-input');
         const modInput = document.getElementById('mod-input');
-        const canvas = document.getElementById('gpu');
+        let canvas = document.getElementById('gpu');
+        const viewport = canvas.parentElement;
         const warningsEl = document.getElementById('warnings');
         const selectionReport = document.getElementById('selection-report');
         const pageProblem = document.getElementById('page-problem');
@@ -326,6 +540,10 @@
         const timeDisplay = document.getElementById('time-display');
         const statusEl = document.getElementById('status');
         const btnPause = document.getElementById('btn-pause');
+        if (isPaused) {
+            btnPause.textContent = '▶︎';
+            btnPause.setAttribute('aria-label', 'Play');
+        }
         const timeSlider = document.getElementById('time-slider');
         const rateSelect = document.getElementById('rate-select');
         const fieldsPanel = document.getElementById('fields-panel');
@@ -545,6 +763,8 @@ Visual(
                 displayReport(warningsEl, result);
                 if (result.outcome === 'refreshed') {
                     accepted = true;
+                    problem('');
+                    restartLive();
                     if (entryIntent !== null) {
                         setFlashWarning(result.shown === null ? null : entryIntent.flashWarning);
                         entryIntent = null;
@@ -576,7 +796,10 @@ Visual(
                 const result = JSON.parse(preview.show_visual(idSelect.value));
                 idSelect.value = result.shown ?? '';
                 displayReport(selectionReport, result);
-                if (result.outcome === 'shown') updateFieldSliders();
+                if (result.outcome === 'shown') {
+                    restartLive();
+                    updateFieldSliders();
+                }
             } catch (error) {
                 problem('Could not select visual — ' + error);
             }
@@ -664,7 +887,7 @@ Visual(
             supersededTime = null;
             if (manualSettings || !preview || measurement.checked || previousSettings) return;
             previousSettings = {mode: mode.value, resolution: resolution.value};
-            mode.value = 'Compiled';
+            if (mode.value !== 'Auto') mode.value = 'Compiled';
             resolution.value = 'hd';
             resizeCanvas();
             applyShaderMode();
@@ -708,13 +931,317 @@ Visual(
             });
         }
 
+        // The cut lists are the measured PG.21 partitions for tree12, tree20-k1-c
+        // and tree28-w3-c. Keep each tree fixed while varying instruction width.
+        const interpreterTrees = {
+            stock: 'stock',
+            12: '32,19,16,1,0,0,0,30,22,0,0,0,46,36,0,0,80,53,0,0,82,0,0',
+            20: '32,19,16,1,0,3,0,0,0,30,24,20,0,22,0,0,0,0,47,34,0,43,37,0,39,0,0,0,81,53,0,80,58,0,0,0,82,0,0',
+            28: '32,19,16,3,1,0,0,0,0,30,24,20,0,22,0,0,0,0,47,36,33,0,34,0,0,46,39,38,0,0,43,41,0,0,0,0,81,53,0,80,58,55,0,0,64,0,0,0,82,0,84,0,86,0,0',
+        };
+
+        function interpreterPreset(key) {
+            const stock = {
+                words: 2, locals: 16, inputs: 'all', writers: 'all', fusion: 'pair',
+                compact_load: false, compact_store: false, stack: 0, dispatch: 'switch', groups: 'stock',
+            };
+            switch (key) {
+                case 'pg19a': return {...stock, fusion: 'separate'};
+                case 'pg21': return stock;
+                case 'adreno':
+                    return {...stock, dispatch: 'grouped', groups: interpreterTrees[28],
+                        words: 3, compact_load: true, compact_store: true};
+                case 'amd':
+                    return {...stock, dispatch: 'grouped', groups: interpreterTrees[20],
+                        stack: 1, compact_load: true, compact_store: true};
+                default: throw new RangeError('Unknown interpreter preset');
+            }
+        }
+
+        // The editor keeps a draft. Only a confirmed sync from the caller changes
+        // the applied profile. A status refresh must never erase an unfinished edit.
+        function createInterpreterEditor(onApply) {
+            const get = id => document.getElementById(id);
+            const form = get('interpreter-form');
+            const controls = get('interpreter-options');
+            const preset = get('interpreter-preset');
+            const dispatch = get('dispatch');
+            const groups = get('interpreter-groups');
+            const words = get('interpreter-words');
+            const locals = get('interpreter-locals');
+            const stack = get('interpreter-stack');
+            const pair = get('interpreter-fusion');
+            const load = get('compact-load');
+            const store = get('compact-store');
+            const inputs = get('direct-inputs');
+            const writers = get('direct-writers');
+            const apply = get('apply-interpreter');
+            const revert = get('revert-interpreter');
+            for (let n = 16; n <= 32; n++) locals.add(new Option(n, n));
+
+            const keys = Object.keys(interpreterPreset('pg21'));
+            const same = (a, b) => keys.every(key => a[key] === b[key]);
+            const identify = config => [...preset.options].find(option =>
+                option.value !== 'custom' && same(config, interpreterPreset(option.value))
+            ) ?? preset.querySelector('[value="custom"]');
+            let applied;
+            let chosenTree;
+
+            function draft() {
+                return {
+                    words: Number(words.value), locals: Number(locals.value),
+                    inputs: inputs.checked ? 'all' : 'none', writers: writers.checked ? 'all' : 'none',
+                    fusion: pair.checked ? 'pair' : 'separate',
+                    compact_load: load.checked, compact_store: store.checked, stack: Number(stack.value),
+                    dispatch: dispatch.value.toLowerCase(), groups: interpreterTrees[groups.value],
+                };
+            }
+
+            function show(config) {
+                words.value = config.words;
+                locals.value = config.locals;
+                inputs.checked = config.inputs === 'all';
+                writers.checked = config.writers === 'all';
+                pair.checked = config.fusion === 'pair';
+                load.checked = config.compact_load;
+                store.checked = config.compact_store;
+                stack.value = config.stack;
+                dispatch.value = config.dispatch === 'grouped' ? 'Grouped' : 'Switch';
+                chosenTree = Object.keys(interpreterTrees).find(k => interpreterTrees[k] === config.groups);
+                refresh();
+            }
+
+            function refresh() {
+                // All three optional trees give the fused pair its own leaf.
+                // Without fusion that leaf would be empty, so use the stock tree.
+                const grouped = dispatch.value === 'Grouped';
+                groups.disabled = !grouped || !pair.checked;
+                groups.value = groups.disabled ? 'stock' : chosenTree;
+                get('group-note').hidden = !grouped || pair.checked;
+                const config = draft();
+                const dirty = !same(config, applied);
+                preset.value = identify(config).value;
+                apply.disabled = revert.disabled = !dirty;
+                get('interpreter-profile').textContent = controls.disabled ? 'Inactive'
+                    : dirty ? 'Edited' : identify(applied).text;
+                get('interpreter-state').textContent = controls.disabled
+                    ? 'Choose Auto, Interpreter or Hybrid to edit settings.'
+                    : dirty ? 'Changes pending · Current profile is ' + identify(applied).text
+                    : 'Current profile · ' + identify(applied).text;
+            }
+
+            form.addEventListener('change', event => {
+                if (event.target === preset) {
+                    show(interpreterPreset(preset.value));
+                    return;
+                }
+                if (event.target === groups) chosenTree = groups.value;
+                refresh();
+            });
+            revert.addEventListener('click', () => show(applied));
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                if (!controls.disabled && !apply.disabled) onApply(draft());
+            });
+
+            return {
+                sync(config, disabled = false) {
+                    const changed = !applied || !same(config, applied);
+                    if (!changed && controls.disabled === disabled) return;
+                    controls.disabled = dispatch.disabled = disabled;
+                    if (changed) {
+                        applied = {...config};
+                        show(applied);
+                    } else {
+                        refresh();
+                    }
+                },
+            };
+        }
+
+
+        // One live catalog. The primary surface stays warm on Interpreter.
+        // Only the foreground surface advances time. The other surface sees
+        // an immutable picture, even if the user switches again mid-compile.
+        function createLiveRenderer(base, open, reveal, message) {
+            let other, opening = false, phase = 'base', request, due, nextProbe;
+            const current = () => phase === 'active' ? other : base;
+            function select(mode, slots, kib, now) {
+                other?.stop_rendering();
+                reveal(false);
+                const mixed = mode === 'Hybrid' && slots > 0;
+                request = {mode, slots: mixed ? slots : 2, kib: mixed ? kib : 256};
+                phase = mixed || mode === 'Compiled' || mode === 'Auto' ? 'waiting' : 'base';
+                // Coalesce a flick through the gallery. This never delays the picture.
+                due = now + 160;
+                nextProbe = 0;
+                message('');
+            }
+            function fallback(reason) {
+                select('Interpreter', 0, 0, 0);
+                message('Interpreter active · ' + reason);
+            }
+            function advance(now) {
+                if (phase === 'base') return;
+                try {
+                    if (other?.render_failed()) {
+                        const state = JSON.parse(other.render_status());
+                        if (state.lost) {
+                            other.free();
+                            other = null;
+                        } else {
+                            other.retry_rendering();
+                        }
+                        fallback(state.error || 'Acceleration unavailable');
+                        return;
+                    }
+                    if (phase === 'active') {
+                        // A later frame may introduce another dedicated program.
+                        if (!other.render_can_submit() && now >= nextProbe) {
+                            nextProbe = now + 100;
+                            if (JSON.parse(other.render_status()).stage.startsWith('preparing ')) {
+                                phase = 'warming';
+                                reveal(false);
+                                message('Interpreter active · Preparing more shaders');
+                            }
+                        }
+                        return;
+                    }
+                    if (phase === 'waiting') {
+                        if (now < due || opening) return;
+                        const state = JSON.parse(base.render_status());
+                        const frame = state.last;
+                        // No shader work means no second device or speculative pipeline.
+                        due = now + 180;
+                        if (!frame || frame.scene !== state.scene || !frame.programs) return;
+                        if (!other) {
+                            opening = true;
+                            message('Interpreter active · Starting acceleration');
+                            open(state.backend).then(value => {
+                                other = value;
+                                due = 0;
+                            }, error => {
+                                if (phase === 'waiting') fallback(String(error));
+                            }).finally(() => { opening = false; });
+                            return;
+                        }
+                        if (other.render_busy()) return;
+                        const compiled = request.mode === 'Compiled';
+                        if (!other.warm_from(base, compiled, request.slots, request.kib)) return;
+                        phase = 'warming';
+                        message('Interpreter active · Preparing ' + (compiled ? 'Compiled' : 'Hybrid'));
+                    }
+                    if (other.render_busy()) return;
+                    const state = JSON.parse(other.render_status());
+                    const frame = state.last;
+                    if (state.error || state.stale || !frame || frame.fallback ||
+                        (frame.mode === 'Hybrid' && !frame.usedSlots)) {
+                        fallback(state.error || frame?.fallback || 'No shaders accelerated');
+                        return;
+                    }
+                    // A long compile must not flash the old time on screen.
+                    if (phase === 'warming' && other.catch_up(base)) {
+                        phase = 'catching-up';
+                        return;
+                    }
+                    phase = 'active';
+                    reveal(true);
+                    message(request.mode === 'Compiled' && frame.mode === 'Hybrid'
+                        ? frame.programs + ' programs · Using Hybrid to keep playback within the compiler budget.'
+                        : '');
+                } catch (error) {
+                    fallback(String(error));
+                }
+            }
+            return {select, advance, current, fallback,
+                resize(width) {
+                    other?.resize(width, width);
+                },
+                suspend() {
+                    other?.stop_rendering();
+                },
+            };
+        }
+        // End live renderer
+
+        let live, overlay, overlayPixels, returningAfter;
+        // The interpreter owns the next request immediately. Keep the last
+        // displayed pixels until that surface has refreshed, so returning
+        // from an animation never exposes an old frame from before warm-up.
+        function updateVisibleCanvas() {
+            if (returningAfter == null) return;
+            const state = JSON.parse(preview.render_status());
+            if (state.last && BigInt(state.last.ticket) > BigInt(returningAfter)
+                && state.scene === state.last.scene) {
+                overlay.style.visibility = 'hidden';
+                returningAfter = null;
+            }
+        }
+
+        let currentSettings = interpreterPreset('adreno');
+        const transition = document.getElementById('transition');
+        const settingsEditor = createInterpreterEditor(config => {
+            changeSetting(() => {
+                preview.set_interpreter(JSON.stringify(config));
+                currentSettings = config;
+                manualSettings = true;
+            });
+        });
+        function initializeLive(VisualPreview) {
+            overlay = document.createElement('canvas');
+            overlay.className = 'accelerated';
+            overlay.setAttribute('aria-hidden', 'true');
+            overlay.style.visibility = 'hidden';
+            canvas.after(overlay);
+            live = createLiveRenderer(preview, async backend => {
+                const size = desiredPixels;
+                overlay.width = overlay.height = overlayPixels = size;
+                const other = await new VisualPreview(overlay, backend === 'WebGPU');
+                if (size !== desiredPixels) {
+                    overlay.width = overlay.height = overlayPixels = desiredPixels;
+                    other.resize(desiredPixels, desiredPixels);
+                }
+                return other;
+            }, visible => {
+                if (visible) {
+                    returningAfter = null;
+                    overlay.style.visibility = 'visible';
+                } else if (overlay.style.visibility === 'visible') {
+                    returningAfter = JSON.parse(preview.render_status()).ticket;
+                }
+                ranked = null;
+                nextStatus = 0;
+                renderDirty = true;
+            }, text => { transition.textContent = text; });
+        }
+
+        function restartLive() {
+            if (!live) return;
+            if (stopped) {
+                live.select('Interpreter', 0, 0, 0);
+                if (mode.value === 'Hybrid') {
+                    preview.set_hybrid(committedSlots);
+                    preview.set_hybrid_source_kib(committedKiB);
+                } else {
+                    preview.set_compiled(mode.value === 'Compiled');
+                }
+            } else {
+                preview.set_compiled(false);
+                live.select(mode.value, committedSlots, committedKiB, performance.now());
+            }
+        }
+
+        function foreground() {
+            return live?.current() ?? preview;
+        }
+
         async function main() {
             let init, VisualPreview;
             try {
-                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js?v=3d688b1836be81583b92be89c11267e6632780c5ff150252da8b031fa139478c'));
-                const wasm = await init({ module_or_path: new URL('./demos-pkg/towers_demos_bg.wasm?v=3d688b1836be81583b92be89c11267e6632780c5ff150252da8b031fa139478c', import.meta.url) });
+                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js?v=e7304902fb47d8c47e449860405e48a4ee62f937c0a996a1aca96a10669994d1'));
+                const wasm = await init({ module_or_path: new URL('./demos-pkg/towers_demos_bg.wasm?v=e7304902fb47d8c47e449860405e48a4ee62f937c0a996a1aca96a10669994d1', import.meta.url) });
                 const required = ['set_compiled', 'set_hybrid', 'set_hybrid_source_kib', 'rank_again', 'hybrid_ranking', 'set_native', 'set_grouped', 'set_measurement', 'render_status',
-                    'render_busy', 'render_can_submit'];
+                    'render_busy', 'render_can_submit', 'set_interpreter', 'warm_from', 'catch_up', 'render_from'];
                 for (const name of required) {
                     if (typeof VisualPreview.prototype[name] !== 'function' ||
                         typeof wasm['visualpreview_' + name] !== 'function') {
@@ -732,19 +1259,57 @@ Visual(
                 configuredPixels = desiredPixels;
                 openingPreview = true;
                 try {
-                    preview = await new VisualPreview(canvas, !!navigator.gpu);
+                    const backend = new URLSearchParams(location.search).get('backend');
+                    const allowWebGPU = !!navigator.gpu && backend !== 'webgl2';
+                    let preferGL = false;
+                    // Probe once at gallery startup, before creating a device. A
+                    // fallback WebGPU adapter can coexist with ordinary WebGL2.
+                    // Unknown capabilities retain the normal WebGPU preference.
+                    if (allowWebGPU && backend !== 'webgpu' && navigator.gpu.requestAdapter &&
+                        document.body.hasAttribute('data-auto-backend')) {
+                        try {
+                            const adapter = await navigator.gpu.requestAdapter();
+                            preferGL = adapter?.info?.isFallbackAdapter === true;
+                        } catch { /* The renderer still gets its usual initialization attempt. */ }
+                    }
+                    try {
+                        preview = await new VisualPreview(canvas, allowWebGPU && !preferGL);
+                    } catch (first) {
+                        if (!allowWebGPU) throw first;
+                        // A canvas cannot change context type. Try the other API once.
+                        const retry = preferGL ? 'WebGPU' : 'WebGL2';
+                        statusEl.textContent = 'Starting ' + retry + '…';
+                        const fresh = canvas.cloneNode(false);
+                        canvas.replaceWith(fresh);
+                        canvas = fresh;
+                        try {
+                            preview = await new VisualPreview(canvas, preferGL);
+                        } catch (second) {
+                            throw new Error(first + ' · ' + retry + ' fallback failed — ' + second);
+                        }
+                    }
+                    if (preferGL) {
+                        const note = document.getElementById('backend-note');
+                        note.textContent = JSON.parse(preview.render_status()).backend === 'WebGL2'
+                            ? 'Using WebGL2 because the browser reported a fallback adapter for WebGPU.'
+                            : 'WebGL2 was unavailable. Using the WebGPU fallback adapter.';
+                        note.hidden = false;
+                    }
                 } finally {
                     openingPreview = false;
                 }
                 resizeCanvas();
                 preview.set_compiled(mode.value === 'Compiled');
                 preview.set_native(arithmetic.value === 'Standard');
+                preview.set_interpreter(JSON.stringify(currentSettings));
+                initializeLive(VisualPreview);
                 measurement.disabled = false;
                 syncSelectors(JSON.parse(preview.render_status()));
             } catch (error) {
                 measurement.disabled = true;
                 statusEl.textContent = 'Preview unavailable';
                 problem('Could not initialize GPU — ' + error);
+                offerWebGL();
                 return;
             }
             mode.disabled = arithmetic.disabled = stopRender.disabled = false;
@@ -781,6 +1346,7 @@ Visual(
         // input changes and replacement. Consume that pause only once. A
         // ticket or input revision can change while this same loss persists.
         let pausedFailure = null;
+        let resumeOnPlay = false;
         // A slider edit supersedes the previous capture, even if its loss
         // arrives later. A render_frame call can be deferred or refused.
         let supersededTime = null;
@@ -788,16 +1354,41 @@ Visual(
             if (state.time !== supersededTime) supersededTime = null;
             const failure = state.deviceError ?? state.error;
             if (failure && failure !== pausedFailure && Number.isFinite(state.time)) {
+                resumeOnPlay = false;
                 isPaused = true;
                 if (supersededTime === null) pausedTime = state.time;
-                btnPause.textContent = '▶';
+                btnPause.textContent = '▶︎';
+                btnPause.setAttribute('aria-label', 'Play');
             }
             pausedFailure = failure;
         }
         stopRender.addEventListener('click', () => {
+            if (!stopped) {
+                resumeOnPlay = !isPaused;
+                if (resumeOnPlay) {
+                    // Keep the shared host's last capture. Clicking Pause here
+                    // would discard it and advance persistent fields twice.
+                    const state = JSON.parse(foreground().render_status());
+                    pausedTime = state.time ?? (playStartTime === null ? 0 :
+                        Math.max(0, performance.now() - playStartTime) / 1000 * timeRate);
+                    isPaused = true;
+                    btnPause.textContent = '▶︎';
+                    btnPause.setAttribute('aria-label', 'Play');
+                }
+                preview?.stop_rendering();
+            } else {
+                preview?.retry_rendering();
+                if (resumeOnPlay && isPaused) {
+                    supersededTime = null;
+                    playStartTime = performance.now() - pausedTime * 1000 / timeRate;
+                    isPaused = false;
+                    btnPause.textContent = '⏸︎';
+                    btnPause.setAttribute('aria-label', 'Pause');
+                }
+                resumeOnPlay = false;
+            }
             setStopped(!stopped);
-            if (stopped) preview?.stop_rendering();
-            else preview?.retry_rendering();
+            restartLive();
         });
         oneFrame.addEventListener('click', () => {
             const state = preview && JSON.parse(preview.render_status());
@@ -807,6 +1398,7 @@ Visual(
             // after earlier deliveries finish. Never race two recovery attempts.
             if (state && !state.lost) preview.retry_rendering();
             singleFrame = true;
+            nextStatus = 0;
         });
         const arithmetic = document.getElementById('arithmetic');
         const dispatch = document.getElementById('dispatch');
@@ -834,19 +1426,27 @@ Visual(
                 Number.isFinite(state.fps) ? state.fps.toFixed(1) + ' fps' : '';
             statusEl.textContent = state.error ? 'Check frame details' :
                 state.stage === 'verified' ? 'Verified' : state.stage;
-            mode.value = state.mode;
+            if (state.kind === 'Diagnostic') mode.value = 'Interpreter';
+            if (state.interpreter) settingsEditor.sync(state.interpreter, mode.value === 'Compiled');
+            if (state.stage === 'verified' || state.stage === 'unmeasured') {
+                statusEl.textContent = state.mode;
+            }
+            if (stopped) {
+                transition.textContent = mode.value === 'Compiled' && state.mode === 'Hybrid'
+                    ? 'Hybrid active · This picture exceeds the dedicated program budget.' : '';
+            }
             arithmetic.value = state.arithmetic;
-            dispatch.value = state.dispatch;
-            dispatch.disabled = state.mode === 'Compiled';
             measurement.checked = state.measurement;
-            rankingPanel.hidden = slotControls.hidden = state.mode !== 'Hybrid';
-            if (committedKiB !== state.hybridSourceKiB) {
+            document.getElementById('auto-hint').hidden = mode.value !== 'Auto';
+            slotControls.hidden = mode.value !== 'Hybrid';
+            rankingPanel.hidden = state.mode !== 'Hybrid';
+            if (committedKiB === undefined) {
                 committedKiB = state.hybridSourceKiB;
                 sourceKiB.max = String(state.maxHybridSourceKiB);
                 sourceKiB.value = String(committedKiB);
                 sourceRange.textContent = '1–' + sourceKiB.max + ' KiB per module';
             }
-            if (committedSlots !== state.slots) {
+            if (committedSlots === undefined) {
                 slotRange.max = String(state.maxHybridSlots);
                 committedSlots = state.slots;
                 slotRange.value = String(committedSlots);
@@ -858,6 +1458,8 @@ Visual(
             if (!preview) return;
             try {
                 update();
+                problem('');
+                if (!stopped) restartLive();
                 singleFrame = false;
                 renderDirty = true;
                 nextStatus = 0;
@@ -869,32 +1471,30 @@ Visual(
         function applyShaderMode() {
             const selected = mode.value;
             changeSetting(() => {
-                if (selected === 'Hybrid') preview.set_hybrid(committedSlots);
-                else preview.set_compiled(selected === 'Compiled');
+                if (stopped) {
+                    if (selected === 'Hybrid') {
+                        preview.set_hybrid(committedSlots);
+                        preview.set_hybrid_source_kib(committedKiB);
+                    } else preview.set_compiled(selected === 'Compiled');
+                }
             });
         }
         mode.addEventListener('change', applyShaderMode);
         arithmetic.addEventListener('change', () => changeSetting(
             () => preview.set_native(arithmetic.value === 'Standard')));
-        dispatch.addEventListener('change', () => changeSetting(
-            () => preview.set_grouped(dispatch.value === 'Grouped')));
         measurement.addEventListener('change', () => changeSetting(
             () => preview.set_measurement(measurement.checked)));
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 preview?.stop_rendering();
+                live?.suspend();
                 renderDirty = true;
+            } else if (!stopped) {
+                restartLive();
             }
         });
-        resolution.addEventListener('change', () => {
-            const before = canvas.width;
-            resizeCanvas();
-            if (preview && before && canvas.width) {
-                const mid = canvas.width / 2;
-                preview.zoom_at(canvas.width / before, mid, mid);
-            }
-        });
+        resolution.addEventListener('change', resizeKeepingView);
 
         for (const control of [mode, resolution, arithmetic, dispatch, measurement]) {
             control.addEventListener('change', () => { manualSettings = true; });
@@ -944,7 +1544,10 @@ Visual(
             const kib = sourceKiB.valueAsNumber;
             if (mode.value === 'Hybrid' && kib !== committedKiB && Number.isInteger(kib) &&
                 kib >= 1 && kib <= Number(sourceKiB.max)) {
-                changeSetting(() => preview.set_hybrid_source_kib(kib));
+                changeSetting(() => {
+                    if (stopped) preview.set_hybrid_source_kib(kib);
+                    committedKiB = kib;
+                });
             }
             sourceKiB.value = String(committedKiB);
         });
@@ -963,7 +1566,7 @@ Visual(
                     rankingText.textContent = 'Draw with at least one slot to rank this picture.';
                     return;
                 }
-                ranked = JSON.parse(preview.hybrid_ranking());
+                ranked = JSON.parse(foreground().hybrid_ranking());
                 displayedRanks = null;
                 if (!ranked || ranked.busy) {
                     rankingText.textContent = ranked?.busy ? 'Preparing programs…' :
@@ -1132,22 +1735,47 @@ Visual(
             return lines.join('\n\n');
         }
 
+        function offerWebGL() {
+            const url = new URL(location.href);
+            if (!navigator.gpu || url.searchParams.get('backend') === 'webgl2' ||
+                document.getElementById('retry-webgl')) return;
+            url.searchParams.set('backend', 'webgl2');
+            const link = document.createElement('a');
+            link.href = url.href;
+            link.id = 'retry-webgl';
+            link.textContent = 'Reopen with WebGL2';
+            pageProblem.append(' ', link);
+        }
+
         function pollDrawing(timestamp) {
-            preview.set_playback(!isPaused && !stopped);
-            const failed = preview.render_failed();
+            if (live) updateVisibleCanvas();
+            if (live && !stopped) {
+                if (overlayPixels !== undefined && overlayPixels !== desiredPixels) {
+                    overlay.width = overlay.height = overlayPixels = desiredPixels;
+                    live.resize(desiredPixels);
+                    restartLive();
+                }
+                if (desiredPixels && returningAfter == null) live.advance(timestamp);
+            }
+            const active = foreground();
+            active.set_playback(!isPaused && !stopped);
+            const failed = active.render_failed();
             let recover = false;
             if (failed && !stopped) setStopped(true);
-            if (failed || stopped || timestamp >= nextStatus) {
+            if (failed || singleFrame || timestamp >= nextStatus) {
                 nextStatus = timestamp + 200;
-                const state = JSON.parse(preview.render_status());
+                const state = JSON.parse(active.render_status());
+                if (failed && state.backend === 'WebGPU') offerWebGL();
                 recover = singleFrame && state.lost;
                 if (failed || !state.lost) pauseAtFailure(state);
                 const text = summary(state);
                 updateRanking(state);
                 if (comparison.textContent !== text) comparison.textContent = text;
                 comparison.classList.toggle('failed', !!state.error);
-                const details = metrics(state);
-                if (measurements.textContent !== details) measurements.textContent = details;
+                if (stopped || document.getElementById('timings').open) {
+                    const details = metrics(state);
+                    if (measurements.textContent !== details) measurements.textContent = details;
+                }
             }
             return !failed || recover;
         }
@@ -1158,6 +1786,7 @@ Visual(
                 // Clock zero belongs to the first drawable frame, even after a slow fetch.
                 const t = isPaused ? pausedTime :
                     playStartTime === null ? 0 : Math.max(0, timestamp - playStartTime) / 1000 * timeRate;
+                if (t > Number(timeSlider.max)) timeSlider.max = String(10 * Math.ceil(t / 10));
                 timeSlider.value = t;
                 timeDisplay.textContent = t.toFixed(2) + 's';
                 // One frame observes a fully idle boundary. Live work uses
@@ -1165,18 +1794,25 @@ Visual(
                 if (allowed && desiredPixels &&
                     (!stopped || singleFrame) &&
                     (singleFrame || renderDirty || !isPaused || fieldAnimations.length)) {
-                    const ready = singleFrame ? !preview.render_busy() : preview.render_can_submit();
+                    const active = foreground();
+                    const ready = singleFrame ? !active.render_busy() : active.render_can_submit();
                     if (ready) {
                         if (!stopped) for (const animate of fieldAnimations) animate();
                         if (singleFrame || renderDirty || !isPaused) {
                             if (!isPaused && playStartTime === null) playStartTime = timestamp;
-                            preview.render_frame(t);
+                            if (active === preview) preview.render_frame(t);
+                            else active.render_from(preview, t);
                             renderDirty = false;
                             singleFrame = false;
                         }
                     }
                 }
             } catch (error) {
+                if (live && foreground() !== preview) {
+                    live.fallback(String(error));
+                    requestAnimationFrame(renderLoop);
+                    return;
+                }
                 statusEl.textContent = 'Rendering stopped';
                 setStopped(true);
                 problem('Render error — ' + error);
@@ -1186,28 +1822,37 @@ Visual(
 
         // ── Time controls ──────────────────────────────────────
         btnPause.addEventListener('click', () => {
+            if (stopped && isPaused && !pausedFailure) {
+                resumeOnPlay = true;
+                stopRender.click();
+                return;
+            }
             preview?.input_changed();
             if (isPaused) {
                 supersededTime = null;
                 playStartTime = performance.now() - pausedTime * 1000.0 / timeRate;
                 isPaused = false;
-                btnPause.textContent = '⏸';
+                btnPause.textContent = '⏸︎';
+                btnPause.setAttribute('aria-label', 'Pause');
             } else {
                 renderDirty = true;
                 pausedTime = playStartTime === null ? 0 : (performance.now() - playStartTime) / 1000.0 * timeRate;
                 isPaused = true;
-                btnPause.textContent = '▶';
+                btnPause.textContent = '▶︎';
+                btnPause.setAttribute('aria-label', 'Play');
             }
         });
 
         timeSlider.addEventListener('input', () => {
+            resumeOnPlay = false;
             supersededTime = preview ? JSON.parse(preview.render_status()).time : null;
             renderDirty = true;
             preview?.input_changed();
             pausedTime = parseFloat(timeSlider.value);
             if (!isPaused) {
                 isPaused = true;
-                btnPause.textContent = '▶';
+                btnPause.textContent = '▶︎';
+                btnPause.setAttribute('aria-label', 'Play');
             }
         });
 
@@ -1350,7 +1995,7 @@ Visual(
                 e.preventDefault();
                 compileNow();
             }
-            if (e.key === 'Tab') {
+            if (e.key === 'Tab' && e.ctrlKey && !e.shiftKey) {
                 e.preventDefault();
                 const start = textarea.selectionStart;
                 textarea.value = textarea.value.substring(0, start) + '    ' + textarea.value.substring(textarea.selectionEnd);
@@ -1412,7 +2057,7 @@ Visual(
         let lastMouseX = 0;
         let lastMouseY = 0;
 
-        canvas.addEventListener('wheel', (e) => {
+        viewport.addEventListener('wheel', (e) => {
             e.preventDefault();
             if (!preview) return;
             const factor = e.deltaY < 0 ? 1.15 : 0.87;
@@ -1424,7 +2069,7 @@ Visual(
             preview.zoom_at(factor, sx, sy);
         }, { passive: false });
 
-        canvas.addEventListener('mousedown', (e) => {
+        viewport.addEventListener('mousedown', (e) => {
             isDragging = true;
             lastMouseX = e.clientX;
             lastMouseY = e.clientY;
@@ -1450,7 +2095,7 @@ Visual(
             canvas.style.cursor = 'grab';
         });
 
-        canvas.addEventListener('dblclick', () => {
+        viewport.addEventListener('dblclick', () => {
             renderDirty = true;
             if (preview) preview.reset_camera();
         });
@@ -1462,7 +2107,7 @@ Visual(
         let lastTouchY = 0;
         let lastPinchDist = 0;
 
-        canvas.addEventListener('touchstart', (e) => {
+        viewport.addEventListener('touchstart', (e) => {
             e.preventDefault();
             if (e.touches.length === 1) {
                 lastTouchX = e.touches[0].clientX;
@@ -1474,7 +2119,7 @@ Visual(
             }
         }, { passive: false });
 
-        canvas.addEventListener('touchmove', (e) => {
+        viewport.addEventListener('touchmove', (e) => {
             e.preventDefault();
             if (!preview) return;
             const rect = canvas.getBoundingClientRect();
@@ -1504,9 +2149,15 @@ Visual(
             }
         }, { passive: false });
 
-        canvas.addEventListener('touchend', (e) => {
-            if (e.touches.length < 2) lastPinchDist = 0;
-        });
+        function rebaseTouch(e) {
+            lastPinchDist = 0;
+            if (e.touches.length === 1) {
+                lastTouchX = e.touches[0].clientX;
+                lastTouchY = e.touches[0].clientY;
+            }
+        }
+        viewport.addEventListener('touchend', rebaseTouch);
+        viewport.addEventListener('touchcancel', rebaseTouch);
 
         // ── Dynamic canvas resize ───────────────────────────────
         function resizeCanvas() {
@@ -1550,8 +2201,16 @@ Visual(
                 preview.resize(pixels, pixels);
             }
         }
+        function resizeKeepingView() {
+            const before = canvas.width;
+            resizeCanvas();
+            if (preview && before && canvas.width && before !== canvas.width) {
+                const mid = canvas.width / 2;
+                preview.zoom_at(canvas.width / before, mid, mid);
+            }
+        }
         resizeCanvas();
-        window.addEventListener('resize', () => resizeCanvas());
+        window.addEventListener('resize', resizeKeepingView);
 
         function stepScene(offset) {
             const count = fileSelect.options.length;
