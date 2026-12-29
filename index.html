@@ -172,7 +172,7 @@
         #hybrid-budget { grid-column: 1/-1; gap: 6px 12px; flex-wrap: wrap; }
         #hybrid-source-kib { width: 84px; }
         #hybrid-source-range { margin: 0; }
-        #comparison, #measurements, #hybrid-groups {
+        #comparison, #measurements, #scene-times, #hybrid-groups {
             overflow-wrap: anywhere; white-space: pre-wrap; font: 12.5px/1.65 var(--mono); color: #c9d3df; margin-top: 10px;
         }
         #comparison::first-line { color: var(--accent); }
@@ -329,7 +329,7 @@
         <div id="render-pane">
             <section class="stage" aria-label="Scene preview">
                 <div class="view-tools">
-                    <select id="file-select" aria-label="Scene"><option disabled selected value="">Loading scenes…</option></select>
+                    <select id="file-select" aria-label="Scene" autocomplete="off"><option disabled selected value="gallery:lotus">Two in the Current</option></select>
                     <div class="stepper">
                         <button id="previous" title="Previous scene" aria-label="Previous scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
                         <button id="next" title="Next scene" aria-label="Next scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
@@ -389,7 +389,7 @@
                             </select>
                         </label>
                     </div>
-                    <p id="auto-hint">Auto starts on Interpreter, then switches to Hybrid for the two highest-ranked programs. One frame uses Interpreter.</p>
+                    <p id="auto-hint">Interpreter starts immediately. Auto prepares up to 10 ranked programs in the background. One frame uses Interpreter.</p>
                     <details id="interpreter-settings">
                         <summary>Interpreter settings<span id="interpreter-profile"></span></summary>
                         <form id="interpreter-form" autocomplete="off">
@@ -472,6 +472,7 @@
                     </details>
                     <details id="timings">
                         <summary>Compilation and drawing times</summary>
+                        <pre id="scene-times" hidden></pre>
                         <pre id="measurements"></pre>
                         <p>Browser times are in milliseconds. Validation includes shader trials. Checked preparation includes ranking, source, module, pipeline and checks. It excludes deliberate yields. Drivers can defer work until drawing. FPS counts verified warm frames during playback.</p>
                     </details>
@@ -484,7 +485,7 @@
                 <label for="mod-input">Mod</label>
                 <input type="text" id="mod-input" value="demo" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="Source mod">
                 <label for="id-select">Visual ID</label>
-                <select id="id-select"></select>
+                <select id="id-select" autocomplete="off"></select>
             </div>
             <div id="editor-container">
                 <div id="line-numbers" aria-hidden="true">
@@ -516,6 +517,11 @@
         let revision = 0;
         let due = false;
         let accepted = false;
+        let source = null;             // Last accepted text, never an unvalidated draft.
+        let pendingEditor = null;      // Large sources only enter the DOM on demand.
+        let switching = false;
+        let firstDraw = false;
+        let rerankRequested = false;
         let preview = null;
         let desiredPixels = 0;
         let configuredPixels = null;
@@ -600,6 +606,7 @@ Visual(
         }
 
         function updateLineNumbers(errorLine = null) {
+            if (!editor.open) return;
             const count = countLines(textarea.value);
             if (count === lastLineCount && errorLine === lastErrorLine) {
                 lineNumsEl.scrollTop = textarea.scrollTop;
@@ -630,10 +637,12 @@ Visual(
         }
 
         textarea.addEventListener('scroll', () => {
-            lineNumsEl.scrollTop = textarea.scrollTop;
+            if (editor.open) lineNumsEl.scrollTop = textarea.scrollTop;
         });
 
         function goToError(line, col) {
+            editor.open = true;
+            showSource();
             // The catalogue counts Unicode scalars. Textarea offsets count
             // UTF-16 code units and the browser has already normalized LF.
             const lines = textarea.value.split('\n');
@@ -685,13 +694,15 @@ Visual(
 
         // ── Submissions and retained selection ────────────────────
 
-        function beginIntent() {
+        function beginIntent(loading = false) {
+            if (switching && !loading) undoSceneChange();
             clearTimeout(compileTimer);
             due = false;
             return ++revision;
         }
 
         function draftChanged() {
+            pendingEditor = null;
             beginIntent();
             if (entryIntent) entryIntent.requestedId = null;
             warningsEl.replaceChildren();
@@ -714,15 +725,24 @@ Visual(
         }
 
         function applyLoadedEntry(key, entry, text, intent) {
+            if (sceneChange) sceneChange.loaded = performance.now();
             activeEntryKey = key;
             currentPath = entry ? entry.path : 'demo.ron';
             modInput.value = entry ? entry.mod : 'demo';
-            textarea.value = text;
+            pendingEditor = text;
+            if (editor.open) showSource();
             entryIntent = intent;
             if (key && entries.has(key)) fileSelect.value = key;
             warningsEl.replaceChildren();
-            updateLineNumbers();
             submitText();
+        }
+
+        function showSource() {
+            if (pendingEditor !== null) {
+                textarea.value = pendingEditor;
+                pendingEditor = null;
+            }
+            updateLineNumbers();
         }
 
         function populateVisuals(ids, shown) {
@@ -751,7 +771,7 @@ Visual(
             due = !preview;
             if (!preview) return;
             renderDirty = true;
-            const submittedText = textarea.value;
+            const submittedText = pendingEditor ?? textarea.value;
             const submittedMod = modInput.value;
             const submittedPath = currentPath;
             const requestedId = entryIntent ? entryIntent.requestedId : null;
@@ -763,6 +783,17 @@ Visual(
                 displayReport(warningsEl, result);
                 if (result.outcome === 'refreshed') {
                     accepted = true;
+                    source = {id:result.shown, text:submittedText, mod:submittedMod, path:submittedPath,
+                        // A worker cannot inherit mutable host history. Keep those
+                        // scenes on their original instance for live playback.
+                        stateful:submittedText.includes('mutable_fields')};
+                    firstDraw = true;
+                    if (switching && sceneChange) {
+                        sceneChange.scene = result.shown;
+                        sceneChange.applied = performance.now();
+                        sceneChange.previous = JSON.parse(preview.render_status()).last?.ticket;
+                    }
+                    switching = false;
                     problem('');
                     restartLive();
                     if (entryIntent !== null) {
@@ -781,10 +812,12 @@ Visual(
                     selectionReport.replaceChildren();
                     populateVisuals(result.ids, result.shown);
                     updateFieldSliders();
-                } else if (!accepted) {
-                    populateVisuals([], null);
+                } else {
+                    if (switching) undoSceneChange();
+                    if (!accepted) populateVisuals([], null);
                 }
             } catch (error) {
+                if (switching) undoSceneChange();
                 problem('Could not apply edit or read its JSON report — ' + error);
             }
         }
@@ -797,6 +830,8 @@ Visual(
                 idSelect.value = result.shown ?? '';
                 displayReport(selectionReport, result);
                 if (result.outcome === 'shown') {
+                    source = {...source, id:result.shown};
+                    firstDraw = true;
                     restartLive();
                     updateFieldSliders();
                 }
@@ -805,7 +840,13 @@ Visual(
             }
         }
 
-        // ── Curated gallery manifest & lazy entry loading ─────────
+        // ── Curated gallery manifest & sources ────────────────────
+
+        // Read the declared option before replacing it. A restored selection
+        // or an older menu order must not choose the opening scene.
+        const publicOpening = fileSelect.querySelector('option[selected]').value;
+        const openingScene = publicOpening || 'gallery:articulated_dragon';
+        const galleryVersion = '?v=39cf3e2f8207fdfc59ec5b40d4de6da75f0f5cbafad5c748f500290c29658d85';
 
         function entryUrl(entry) {
             if (entry.group === 'legacy' || entry.group === 'showcase') return './assets/demo_scenarios/' + entry.path;
@@ -813,13 +854,39 @@ Visual(
         }
 
         function listFiles() {
-            fileSelect.replaceChildren();
-            for (const [key, entry] of entries) {
-                fileSelect.add(new Option(entry.title, key));
+            const selected = activeEntryKey ?? openingScene;
+            fileSelect.replaceChildren(...Array.from(entries, ([key, entry]) =>
+                new Option(entry.title, key, key === openingScene, key === selected)));
+            fileSelect.value = selected;
+        }
+
+        // A choice joins its own download or starts one immediately, even
+        // while both background downloads are busy. Failed reads can retry.
+        function readSource(entry) {
+            return entry.loading ??= fetch(entryUrl(entry) + galleryVersion)
+                .then(response => {
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    return response.text();
+                })
+                .then(text => { entry.text = text; })
+                .finally(() => { entry.loading = null; });
+        }
+
+        let preloadStarted = false;
+        function preloadGallery() {
+            const remaining = entries.values();
+            async function loadNext() {
+                for (const entry of remaining) {
+                    if (entry.text !== null || entry.loading) continue;
+                    try {
+                        await readSource(entry);
+                    } catch {
+                        // Only report a failed source if the user chooses it.
+                    }
+                }
             }
-            if (activeEntryKey && entries.has(activeEntryKey)) {
-                fileSelect.value = activeEntryKey;
-            }
+            void loadNext();
+            void loadNext();
         }
 
         async function selectEntry(key) {
@@ -831,19 +898,18 @@ Visual(
                 problem('Cannot load ' + key);
                 return;
             }
-            const current = beginIntent();
+            const current = beginIntent(true);
+            fileSelect.value = key;
+            startSceneChange(key);
             if (entry.text === null) {
                 try {
-                    const response = await fetch(entryUrl(entry));
-                    if (!response.ok) throw new Error('HTTP ' + response.status);
-                    const text = await response.text();
-                    if (current !== revision) return;
-                    entry.text = text;
+                    await readSource(entry);
                 } catch (error) {
                     if (current === revision) {
                         if (activeEntryKey && entries.has(activeEntryKey)) {
                             fileSelect.value = activeEntryKey;
                         }
+                        undoSceneChange();
                         problem('Could not load ' + entry.path + ' — ' + error);
                     }
                     return;
@@ -863,6 +929,10 @@ Visual(
                 };
             if (document.body.hasAttribute('data-zoom-gallery')) prepareScene(key);
             applyLoadedEntry(key, entry, entry.text, intent);
+            if (publicOpening && !preloadStarted) {
+                preloadStarted = true;
+                requestAnimationFrame(() => setTimeout(preloadGallery, 0));
+            }
         }
 
         // Apply a viewing preset only to a fresh, live public zoom. Preserve manual
@@ -874,23 +944,17 @@ Visual(
             if (!zoom && previousSettings) {
                 const saved = previousSettings;
                 previousSettings = null;
-                if (!manualSettings) {
-                    mode.value = saved.mode;
-                    resolution.value = saved.resolution;
-                    resizeCanvas();
-                    applyShaderMode();
-                }
+                resolution.value = saved.resolution;
+                resizeCanvas();
             }
             if (!zoom || stopped) return;
             pausedTime = 0;
             playStartTime = null;
             supersededTime = null;
             if (manualSettings || !preview || measurement.checked || previousSettings) return;
-            previousSettings = {mode: mode.value, resolution: resolution.value};
-            if (mode.value !== 'Auto') mode.value = 'Compiled';
+            previousSettings = {resolution: resolution.value};
             resolution.value = 'hd';
             resizeCanvas();
-            applyShaderMode();
         }
 
         function onFileChange() {
@@ -899,7 +963,7 @@ Visual(
 
         async function loadGalleryManifest() {
             try {
-                const response = await fetch('./assets/gallery_manifest.json');
+                const response = await fetch('./assets/gallery_manifest.json' + galleryVersion);
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const list = await response.json();
                 if (!Array.isArray(list)) throw new Error('manifest must be a JSON array');
@@ -1060,122 +1124,59 @@ Visual(
         }
 
 
-        // One live catalog. The primary surface stays warm on Interpreter.
-        // Only the foreground surface advances time. The other surface sees
-        // an immutable picture, even if the user switches again mid-compile.
-        function createLiveRenderer(base, open, reveal, message) {
-            let other, opening = false, phase = 'base', request, due, nextProbe;
-            const current = () => phase === 'active' ? other : base;
-            function select(mode, slots, kib, now) {
-                other?.stop_rendering();
-                reveal(false);
-                const mixed = mode === 'Hybrid' && slots > 0;
-                request = {mode, slots: mixed ? slots : 2, kib: mixed ? kib : 256};
-                phase = mixed || mode === 'Compiled' || mode === 'Auto' ? 'waiting' : 'base';
-                // Coalesce a flick through the gallery. This never delays the picture.
-                due = now + 160;
-                nextProbe = 0;
-                message('');
-            }
-            function fallback(reason) {
-                select('Interpreter', 0, 0, 0);
-                message('Interpreter active · ' + reason);
-            }
-            function advance(now) {
-                if (phase === 'base') return;
-                try {
-                    if (other?.render_failed()) {
-                        const state = JSON.parse(other.render_status());
-                        if (state.lost) {
-                            other.free();
-                            other = null;
-                        } else {
-                            other.retry_rendering();
-                        }
-                        fallback(state.error || 'Acceleration unavailable');
-                        return;
-                    }
-                    if (phase === 'active') {
-                        // A later frame may introduce another dedicated program.
-                        if (!other.render_can_submit() && now >= nextProbe) {
-                            nextProbe = now + 100;
-                            if (JSON.parse(other.render_status()).stage.startsWith('preparing ')) {
-                                phase = 'warming';
-                                reveal(false);
-                                message('Interpreter active · Preparing more shaders');
-                            }
-                        }
-                        return;
-                    }
-                    if (phase === 'waiting') {
-                        if (now < due || opening) return;
-                        const state = JSON.parse(base.render_status());
-                        const frame = state.last;
-                        // No shader work means no second device or speculative pipeline.
-                        due = now + 180;
-                        if (!frame || frame.scene !== state.scene || !frame.programs) return;
-                        if (!other) {
-                            opening = true;
-                            message('Interpreter active · Starting acceleration');
-                            open(state.backend).then(value => {
-                                other = value;
-                                due = 0;
-                            }, error => {
-                                if (phase === 'waiting') fallback(String(error));
-                            }).finally(() => { opening = false; });
-                            return;
-                        }
-                        if (other.render_busy()) return;
-                        const compiled = request.mode === 'Compiled';
-                        if (!other.warm_from(base, compiled, request.slots, request.kib)) return;
-                        phase = 'warming';
-                        message('Interpreter active · Preparing ' + (compiled ? 'Compiled' : 'Hybrid'));
-                    }
-                    if (other.render_busy()) return;
-                    const state = JSON.parse(other.render_status());
-                    const frame = state.last;
-                    if (state.error || state.stale || !frame || frame.fallback ||
-                        (frame.mode === 'Hybrid' && !frame.usedSlots)) {
-                        fallback(state.error || frame?.fallback || 'No shaders accelerated');
-                        return;
-                    }
-                    // A long compile must not flash the old time on screen.
-                    if (phase === 'warming' && other.catch_up(base)) {
-                        phase = 'catching-up';
-                        return;
-                    }
-                    phase = 'active';
-                    reveal(true);
-                    message(request.mode === 'Compiled' && frame.mode === 'Hybrid'
-                        ? frame.programs + ' programs · Using Hybrid to keep playback within the compiler budget.'
-                        : '');
-                } catch (error) {
-                    fallback(String(error));
-                }
-            }
-            return {select, advance, current, fallback,
-                resize(width) {
-                    other?.resize(width, width);
-                },
-                suspend() {
-                    other?.stop_rendering();
-                },
-            };
-        }
-        // End live renderer
+        const bindings = new URL('./demos-pkg/towers_demos.js?v=6c1adc08ce3d3d08c0b6cc91ed5f5a05d771c27b0d2705ec19fbbe84af3ca152', import.meta.url);
+        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=6c1adc08ce3d3d08c0b6cc91ed5f5a05d771c27b0d2705ec19fbbe84af3ca152', import.meta.url);
+        const workerURL = new URL('./visual_worker.js?v=6f8490e3e0eeb3aae79558c06545d13e4727218b6dacde1bb5def18e21279734', import.meta.url);
+        let binary, live, overlay, replacing;
+        let sceneChange = null;
 
-        let live, overlay, overlayPixels, returningAfter;
-        // The interpreter owns the next request immediately. Keep the last
-        // displayed pixels until that surface has refreshed, so returning
-        // from an animation never exposes an old frame from before warm-up.
-        function updateVisibleCanvas() {
-            if (returningAfter == null) return;
-            const state = JSON.parse(preview.render_status());
-            if (state.last && BigInt(state.last.ticket) > BigInt(returningAfter)
-                && state.scene === state.last.scene) {
-                overlay.style.visibility = 'hidden';
-                returningAfter = null;
-            }
+        // The browser does not expose a presentation timestamp for this
+        // canvas. Report first observed verification separately from input,
+        // source readiness, catalogue work and the first frame request.
+        function observeScene(state) {
+            const change = sceneChange;
+            const frame = state.last;
+            if (!change?.submitted || !frame?.issue || frame.ticket === change.previous ||
+                frame.scene !== change.scene || (frame.run != null && frame.run !== state.run)) return;
+            sceneChange = null;
+            viewport.removeAttribute('aria-busy');
+            const end = performance.now();
+            const panel = document.getElementById('scene-times');
+            const parts = [
+                change.title + ' · first verified frame ' + ms(end - change.start),
+                'Source ready ' + ms(change.loaded - change.start) + (change.cached ? ' (in memory)' : ''),
+                'Apply scene ' + ms(change.applied - change.loaded) +
+                    ' · ' + quantity(state.validation?.trials || 0, 'validation trial'),
+                'Wait to request ' + ms(change.submitted - change.applied),
+                'Request to verification ' + ms(end - change.submitted),
+                frame.mode + ' · ' + frame.interpretedUses + ' interpreted · ' + frame.nativeUses + ' compiled',
+            ];
+            panel.textContent = parts.join('\n');
+            panel.hidden = false;
+            nextStatus = 0;
+        }
+
+        function startSceneChange(key) {
+            // Retire the previous selection synchronously, including any late
+            // worker completion. Do not wait on its fetch, device or pipeline.
+            const entry = entries.get(key);
+            sceneChange = stopped ? null : {
+                start: performance.now(), title: entry.title, cached: entry.text !== null,
+            };
+            switching = true;
+            replacing = null;
+            live?.cancel();
+            preview?.stop_rendering();
+            nextStatus = 0;
+            if (sceneChange) viewport.setAttribute('aria-busy','true');
+            statusEl.textContent = 'Loading ' + entries.get(key).title + '…';
+        }
+
+        function undoSceneChange() {
+            sceneChange = null;
+            switching = false;
+            viewport.removeAttribute('aria-busy');
+            restartLive();
         }
 
         let currentSettings = interpreterPreset('adreno');
@@ -1187,48 +1188,66 @@ Visual(
                 manualSettings = true;
             });
         });
-        function initializeLive(VisualPreview) {
-            overlay = document.createElement('canvas');
-            overlay.className = 'accelerated';
-            overlay.setAttribute('aria-hidden', 'true');
-            overlay.style.visibility = 'hidden';
-            canvas.after(overlay);
-            live = createLiveRenderer(preview, async backend => {
-                const size = desiredPixels;
-                overlay.width = overlay.height = overlayPixels = size;
-                const other = await new VisualPreview(overlay, backend === 'WebGPU');
-                if (size !== desiredPixels) {
-                    overlay.width = overlay.height = overlayPixels = desiredPixels;
-                    other.resize(desiredPixels, desiredPixels);
-                }
-                return other;
-            }, visible => {
-                if (visible) {
-                    returningAfter = null;
-                    overlay.style.visibility = 'visible';
-                } else if (overlay.style.visibility === 'visible') {
-                    returningAfter = JSON.parse(preview.render_status()).ticket;
-                }
-                ranked = null;
-                nextStatus = 0;
-                renderDirty = true;
-            }, text => { transition.textContent = text; });
+        function initializeLive(createLiveRenderer) {
+            // With both APIs backed by software, the driver can serialize cold
+            // links across contexts, including the interpreter's live device.
+            // Inspect the existing context only when WebGPU reported fallback.
+            let software = false;
+            if (document.getElementById('backend-note')?.hidden === false &&
+                JSON.parse(preview.render_status()).backend === 'WebGL2') {
+                const gl = canvas.getContext('webgl2');
+                const info = gl?.getExtension('WEBGL_debug_renderer_info');
+                software = !!info && /SwiftShader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+            }
+            live = createLiveRenderer({
+                base:preview, bindings:bindings.href, binary, software,
+                open(size) {
+                    if (!window.Worker || !canvas.transferControlToOffscreen)
+                        throw Error('Background rendering unavailable');
+                    overlay?.remove();
+                    overlay = document.createElement('canvas');
+                    overlay.className = 'accelerated';
+                    overlay.setAttribute('aria-hidden', 'true');
+                    overlay.style.visibility = 'hidden';
+                    overlay.width = overlay.height = size;
+                    canvas.after(overlay);
+                    const surface = overlay.transferControlToOffscreen();
+                    const worker = new Worker(workerURL, {type:'module',name:'Towers shaders'});
+                    return {worker,surface};
+                },
+                reveal(visible) {
+                    if (overlay && (visible || !replacing)) overlay.style.visibility = visible ? 'visible' : 'hidden';
+                    if (visible) replacing = null;
+                    ranked = null;
+                    nextStatus = 0;
+                    renderDirty = true;
+                },
+                notify(text) { transition.textContent = text; },
+            });
         }
 
         function restartLive() {
             if (!live) return;
+            const previousTicket = JSON.parse(preview.render_status()).last?.ticket;
+            if (!firstDraw && overlay?.style.visibility === 'visible') replacing = {previousTicket};
             if (stopped) {
-                live.select('Interpreter', 0, 0, 0);
+                sceneChange = null;
+                viewport.removeAttribute('aria-busy');
+                live.cancel();
                 if (mode.value === 'Hybrid') {
                     preview.set_hybrid(committedSlots);
                     preview.set_hybrid_source_kib(committedKiB);
                 } else {
                     preview.set_compiled(mode.value === 'Compiled');
                 }
-            } else {
-                preview.set_compiled(false);
-                live.select(mode.value, committedSlots, committedKiB, performance.now());
+                return;
             }
+            // Live selections always take the primary interpreter path first.
+            preview.set_compiled(false);
+            live.select({mode:mode.value, source, previousTicket, slots:committedSlots, kib:committedKiB,
+                size:desiredPixels, profile:currentSettings, native:arithmetic.value === 'Standard',
+                measure:measurement.checked, rerank:rerankRequested});
+            rerankRequested = false;
         }
 
         function foreground() {
@@ -1236,12 +1255,22 @@ Visual(
         }
 
         async function main() {
-            let init, VisualPreview;
+            let init, VisualPreview, createLiveRenderer;
             try {
-                ({ default: init, VisualPreview } = await import('./demos-pkg/towers_demos.js?v=e7304902fb47d8c47e449860405e48a4ee62f937c0a996a1aca96a10669994d1'));
-                const wasm = await init({ module_or_path: new URL('./demos-pkg/towers_demos_bg.wasm?v=e7304902fb47d8c47e449860405e48a4ee62f937c0a996a1aca96a10669994d1', import.meta.url) });
+                // Both realms instantiate the same compiled module. No second
+                // Wasm download or shader pack is needed by the worker.
+                [{default:init, VisualPreview}, {createLiveRenderer}, binary] = await Promise.all([
+                    import(bindings.href), import(workerURL.href),
+                    fetch(wasmURL).then(response => {
+                        if (!response.ok) throw Error('Wasm HTTP ' + response.status);
+                        return response.headers.get('Content-Type')?.startsWith('application/wasm')
+                            ? WebAssembly.compileStreaming(response)
+                            : response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
+                    }),
+                ]);
+                const wasm = await init({module_or_path:binary});
                 const required = ['set_compiled', 'set_hybrid', 'set_hybrid_source_kib', 'rank_again', 'hybrid_ranking', 'set_native', 'set_grouped', 'set_measurement', 'render_status',
-                    'render_busy', 'render_can_submit', 'set_interpreter', 'warm_from', 'catch_up', 'render_from'];
+                    'render_busy', 'render_can_submit', 'set_interpreter', 'live_inputs'];
                 for (const name of required) {
                     if (typeof VisualPreview.prototype[name] !== 'function' ||
                         typeof wasm['visualpreview_' + name] !== 'function') {
@@ -1302,7 +1331,7 @@ Visual(
                 preview.set_compiled(mode.value === 'Compiled');
                 preview.set_native(arithmetic.value === 'Standard');
                 preview.set_interpreter(JSON.stringify(currentSettings));
-                initializeLive(VisualPreview);
+                initializeLive(createLiveRenderer);
                 measurement.disabled = false;
                 syncSelectors(JSON.parse(preview.render_status()));
             } catch (error) {
@@ -1315,9 +1344,8 @@ Visual(
             mode.disabled = arithmetic.disabled = stopRender.disabled = false;
             statusEl.textContent = 'Ready';
             if (revision === 0) {
-                const firstKey = entries.keys().next().value;
-                if (firstKey) await selectEntry(firstKey);
-                else loadFallback();
+                if (entries.size) void selectEntry(openingScene);
+                else if (!publicOpening) loadFallback();
             } else if (due) {
                 submitText();
             }
@@ -1341,6 +1369,15 @@ Visual(
             renderDirty = true;
             stopRender.textContent = stopped ? 'Resume rendering' : 'Stop rendering';
             oneFrame.disabled = !stopped;
+        }
+        function stopAfterFailure() {
+            setStopped(true);
+            if (!live) return;
+            // Keep the failed device's diagnosis, and retire the accelerated
+            // request before a late reply can take over the frozen controls.
+            replacing = sceneChange = null;
+            viewport.removeAttribute('aria-busy');
+            live.cancel();
         }
         // Device loss retains its original diagnosis and request time across
         // input changes and replacement. Consume that pause only once. A
@@ -1488,13 +1525,16 @@ Visual(
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 preview?.stop_rendering();
-                live?.suspend();
+                live?.cancel();
                 renderDirty = true;
             } else if (!stopped) {
                 restartLive();
             }
         });
-        resolution.addEventListener('change', resizeKeepingView);
+        resolution.addEventListener('change', () => {
+            previousSettings = null;
+            resizeKeepingView();
+        });
 
         for (const control of [mode, resolution, arithmetic, dispatch, measurement]) {
             control.addEventListener('change', () => { manualSettings = true; });
@@ -1552,7 +1592,7 @@ Visual(
             sourceKiB.value = String(committedKiB);
         });
         rerank.addEventListener('click', () => {
-            if (mode.value === 'Hybrid') changeSetting(() => preview.rank_again());
+            if (mode.value === 'Hybrid') changeSetting(() => { rerankRequested = true; preview.rank_again(); });
         });
         rankingPanel.addEventListener('toggle', () => { nextStatus = 0; });
 
@@ -1748,27 +1788,33 @@ Visual(
         }
 
         function pollDrawing(timestamp) {
-            if (live) updateVisibleCanvas();
-            if (live && !stopped) {
-                if (overlayPixels !== undefined && overlayPixels !== desiredPixels) {
-                    overlay.width = overlay.height = overlayPixels = desiredPixels;
-                    live.resize(desiredPixels);
-                    restartLive();
+            if (live) {
+                if (switching || !accepted) return false;
+                if (sceneChange?.submitted) observeScene(JSON.parse(preview.render_status()));
+                if (replacing) {
+                    const frame = JSON.parse(preview.render_status()).last;
+                    if (frame && frame.ticket !== replacing.previousTicket && frame.scene === source?.id) {
+                        overlay.style.visibility = 'hidden';
+                        replacing = null;
+                    }
                 }
-                if (desiredPixels && returningAfter == null) live.advance(timestamp);
+                if (!stopped && desiredPixels && !firstDraw) live.advance();
             }
             const active = foreground();
             active.set_playback(!isPaused && !stopped);
             const failed = active.render_failed();
             let recover = false;
-            if (failed && !stopped) setStopped(true);
+            if (failed && !stopped) stopAfterFailure();
             if (failed || singleFrame || timestamp >= nextStatus) {
                 nextStatus = timestamp + 200;
                 const state = JSON.parse(active.render_status());
                 if (failed && state.backend === 'WebGPU') offerWebGL();
+                if (!failed && !state.lost && state.last?.issue && !state.stale)
+                    document.getElementById?.('retry-webgl')?.remove();
                 recover = singleFrame && state.lost;
                 if (failed || !state.lost) pauseAtFailure(state);
                 const text = summary(state);
+                if (live && sceneChange && !failed) statusEl.textContent = 'Loading ' + sceneChange.title + '…';
                 updateRanking(state);
                 if (comparison.textContent !== text) comparison.textContent = text;
                 comparison.classList.toggle('failed', !!state.error);
@@ -1800,8 +1846,11 @@ Visual(
                         if (!stopped) for (const animate of fieldAnimations) animate();
                         if (singleFrame || renderDirty || !isPaused) {
                             if (!isPaused && playStartTime === null) playStartTime = timestamp;
-                            if (active === preview) preview.render_frame(t);
-                            else active.render_from(preview, t);
+                            if (live && firstDraw) {
+                                if (sceneChange) sceneChange.submitted = performance.now();
+                                firstDraw = false;
+                            }
+                            active.render_frame(t);
                             renderDirty = false;
                             singleFrame = false;
                         }
@@ -1814,7 +1863,7 @@ Visual(
                     return;
                 }
                 statusEl.textContent = 'Rendering stopped';
-                setStopped(true);
+                stopAfterFailure();
                 problem('Render error — ' + error);
             }
             requestAnimationFrame(renderLoop);
@@ -1967,7 +2016,7 @@ Visual(
             const defaultName = active ? active.path : (currentPath || 'visual.ron');
             const filename = prompt('Save as:', defaultName);
             if (!filename) return;
-            const text = textarea.value;
+            const text = pendingEditor ?? textarea.value;
             const blob = new Blob([text], { type: 'text/plain' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
@@ -2199,6 +2248,7 @@ Visual(
                 configuredPixels = pixels;
                 renderDirty = true;
                 preview.resize(pixels, pixels);
+                if (live && !stopped && !switching) restartLive();
             }
         }
         function resizeKeepingView() {
@@ -2224,11 +2274,12 @@ Visual(
         const editor = document.getElementById('editor-pane');
         document.getElementById('open-editor').addEventListener('click', () => {
             editor.open = true;
+            showSource();
             editor.scrollIntoView({block: 'start'});
             textarea.focus({preventScroll: true});
         });
         editor.addEventListener('toggle', () => {
-            if (editor.open) updateLineNumbers();
+            if (editor.open) showSource();
         });
         document.getElementById('back').addEventListener('click', () => {
             editor.open = false;
