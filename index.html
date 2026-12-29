@@ -1234,7 +1234,11 @@ Visual(
                     }
                 },
             });
-            if (live.asyncPipelines) {
+            // Choose once, before enabling the controls or loading the first
+            // scene. Later mode changes belong to the user.
+            const canPrepare = live.asyncPipelines && window.Worker && canvas.transferControlToOffscreen;
+            mode.value = canPrepare && background.checked ? 'Auto' : 'Interpreter';
+            if (canPrepare) {
                 background.parentElement.hidden = false;
                 background.addEventListener('change', () => {
                     // This preference controls pending and future work. Leave
