@@ -4,10 +4,21 @@
 const AUTO_SLOTS = 10;
 const AUTO_SOURCE_KIB = 1024;
 
-export function createLiveRenderer({base, open, reveal, notify, bindings, binary, software = false}) {
+// Gecko currently creates pipelines inline on its shared canvas thread,
+// even for createRenderPipelineAsync. WebGPU has no concurrency query.
+// Keep this exception here so it can be removed when that backend changes.
+export function canCompileLive(backend, userAgent, device) {
+    return backend === 'WebGPU' && typeof device?.createRenderPipelineAsync === 'function' &&
+        !/\b(?:Gecko|Firefox)\/\d/.test(userAgent);
+}
+
+export function createLiveRenderer({base, open, reveal, notify, bindings, binary, platform = globalThis,
+    allowBackground = () => true}) {
     let worker, request, generation = 0, phase = 'idle', sourceId;
     let status, rank, playing = false, sent = 0, received = 0;
-    let lastProgress = 0;
+    let lastProgress = 0, pausedPreparation = false;
+    const asyncPipelines = canCompileLive(JSON.parse(base.render_status()).backend,
+        platform.navigator.userAgent, platform.GPUDevice?.prototype);
 
     function cancel() {
         ++generation;
@@ -20,6 +31,7 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
             worker.postMessage({type:'cancel', generation});
         }
         phase = 'idle';
+        pausedPreparation = false;
         request = status = rank = undefined;
         sent = received = 0;
         reveal(false);
@@ -37,10 +49,6 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
         cancel();
         if (settings.mode === 'Interpreter' || (settings.mode === 'Hybrid' && !settings.slots)) return;
         if (!settings.source?.id) return;
-        if (settings.mode === 'Auto' && software) {
-            notify('Interpreter active · Software rendering detected. Select Hybrid to try acceleration.');
-            return;
-        }
         if (settings.source.stateful) {
             notify('Interpreter active · This scene keeps state between frames. Stop to compare a single frame.');
             return;
@@ -73,6 +81,7 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
             !last.size.every(n => n === request.size)) return fallback('Incompatible worker picture');
         if (last.mode === 'Hybrid' && !last.usedSlots) return fallback('No programs fit the selection');
         status = data.status;
+        status.asyncPipeline = asyncPipelines;
         if (data.rank) rank = data.rank;
         received = Math.max(received, data.serial || 0);
         lastProgress = performance.now();
@@ -85,10 +94,15 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
             draw(primary.time ?? primary.last.time);
         } else if (phase === 'catchup') {
             phase = 'active';
-            reveal(true);
-            notify(request.mode === 'Compiled' && last.mode === 'Hybrid'
-                ? last.programs + ' programs · Using Hybrid to stay within the compiler budget.' : '');
+            reveal(true, pausedPreparation);
+            notify(pausedPreparation ? last.mode + ' ready · Press Play to resume.' : activeNote());
+            pausedPreparation = false;
         }
+    }
+
+    function activeNote() {
+        return request.mode === 'Compiled' && status.last.mode === 'Hybrid'
+            ? status.last.programs + ' programs · Using Hybrid to stay within the compiler budget.' : '';
     }
 
     function prepare(state) {
@@ -107,7 +121,7 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
                 if (owner === worker) fallback('Could not receive the accelerated picture');
             };
             worker.postMessage({type:'open', generation, bindings, binary, surface:opened.surface,
-                webGPU:state.backend === 'WebGPU'}, [opened.surface]);
+                webGPU:state.backend === 'WebGPU', asyncPipelines}, [opened.surface]);
         }
         const {source, ...settings} = request;
         phase = 'warming';
@@ -116,21 +130,54 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
         worker.postMessage({type:'prepare', generation, ...settings, source:changed ? source : undefined,
             time:state.time ?? state.last.time, playing, inputs:base.live_inputs()});
         if (changed) sourceId = undefined;
-        notify('Interpreter active · Preparing ' + (request.mode === 'Compiled' ? 'Compiled' : 'Hybrid'));
+        notify(pausedPreparation ? 'Paused · Preparing ' + target() + '. Play cancels preparation.'
+            : 'Interpreter active · Preparing ' + target());
     }
 
-    function advance() {
-        if (phase === 'idle') return;
+    function target() {
+        return request.mode === 'Compiled' ? 'Compiled' : 'Hybrid';
+    }
+
+    // WebGL's synchronous status checks can stall even other contexts in
+    // the browser GPU process. A worker alone cannot isolate a cold link.
+    function offerPreparation() {
+        phase = 'offered';
+        notify('Interpreter active · Pause to compile on this browser.', target());
+    }
+
+    function preparePaused() {
+        if (phase !== 'offered') return;
+        pausedPreparation = true;
+        phase = 'waiting';
+        notify('Pausing for ' + target() + '…');
+    }
+
+    function advance({playing:play, dirty} = {}) {
+        if (phase === 'active' && !playing && play) notify(activeNote());
+        playing = !!play;
+        if (phase === 'idle' || phase === 'offered') return;
+        if (pausedPreparation && (playing || (dirty && phase !== 'waiting'))) {
+            const settings = request;
+            cancel();
+            request = settings;
+            offerPreparation();
+            return;
+        }
         if (phase !== 'waiting') {
-            if ((phase !== 'active' || sent > received) && performance.now() - lastProgress > 30000)
+            // A user-initiated paused link may not report JS progress until
+            // compile and link both return. The GPU's own deadlines still apply.
+            const timeout = pausedPreparation && phase === 'warming' ? 60000 : 30000;
+            if ((phase !== 'active' || sent > received) && performance.now() - lastProgress > timeout)
                 fallback('Acceleration stopped responding');
             return;
         }
+        if (pausedPreparation && (dirty || base.render_busy())) return;
         const state = JSON.parse(base.render_status());
         const frame = state.last;
         if (!frame || frame.scene !== request.source.id || frame.scene !== state.scene ||
             frame.ticket === request.previousTicket || frame.mode !== 'Interpreter' || state.kind !== 'Production') return;
-        if (!frame.programs) { phase = 'idle'; return; }
+        if (!frame.programs) { cancel(); return; }
+        if (!pausedPreparation && !(asyncPipelines && allowBackground())) return offerPreparation();
         try { prepare(state); } catch (error) { fallback(String(error)); }
     }
 
@@ -143,8 +190,54 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
         render_can_submit:()=>sent - received < 2,
         render_frame:draw,
     };
-    return {select, advance, cancel, fallback,
+    return {select, advance, cancel, fallback, preparePaused, asyncPipelines,
+        preparingPaused:()=>pausedPreparation,
         current:()=>phase === 'active' ? accelerated : base};
+}
+
+// Production wgpu creates an opaque handle, pops its error scopes and
+// awaits the checks before passing that handle to setPipeline. Tie the
+// asynchronous link to that existing wait. Only this worker's device and
+// the encoders it returns are adapted. The browser receives real pipelines.
+export function enableAsyncPipelines(device) {
+    if (typeof device?.createRenderPipelineAsync !== 'function')
+        throw Error('Asynchronous pipeline creation unavailable');
+    const linked = new WeakMap();
+    const pop = device.popErrorScope.bind(device);
+    const encode = device.createCommandEncoder.bind(device);
+    let pending = [];
+    device.createRenderPipeline = descriptor => {
+        const handle = {};
+        pending.push(device.createRenderPipelineAsync(descriptor).then(pipeline => {
+            linked.set(handle, pipeline);
+        }));
+        return handle;
+    };
+    // wgpu 29 treats a rejected pop promise as success. Deliver failures as
+    // errors it understands, preserving any error from the real scope.
+    const failure = error => new GPUValidationError(String(error));
+    device.popErrorScope = () => {
+        const scope = pop().catch(failure);
+        if (!pending.length) return scope;
+        const ready = Promise.all(pending).then(() => null, failure);
+        pending = [];
+        return Promise.all([scope, ready]).then(([error, linkError]) => error ?? linkError);
+    };
+    device.createCommandEncoder = descriptor => {
+        const encoder = encode(descriptor);
+        const begin = encoder.beginRenderPass.bind(encoder);
+        encoder.beginRenderPass = options => {
+            const pass = begin(options);
+            const bind = pass.setPipeline.bind(pass);
+            pass.setPipeline = handle => {
+                const pipeline = linked.get(handle);
+                if (!pipeline) throw Error('Worker pipeline is not ready');
+                bind(pipeline);
+            };
+            return pass;
+        };
+        return encoder;
+    };
 }
 
 // Worker side. One mailbox for the newest pending draw. An old completion
@@ -156,7 +249,31 @@ function runWorker() {
         surface = data.surface;
         const {default:init, VisualPreview} = await import(data.bindings);
         await init({module_or_path:data.binary});
-        preview = await new VisualPreview(surface, data.webGPU);
+        if (!data.webGPU || !data.asyncPipelines) {
+            preview = await new VisualPreview(surface, data.webGPU);
+        } else {
+            // Capture the device when the renderer configures this surface.
+            // A second getContext on a transferred canvas can fail on Firefox.
+            const getContext = surface.getContext.bind(surface);
+            let device, context;
+            surface.getContext = (name, ...args) => {
+                if (name !== 'webgpu') throw Error('Worker WebGPU unavailable');
+                context = getContext(name, ...args);
+                const configure = context.configure.bind(context);
+                context.configure = options => {
+                    configure(options);
+                    device = options.device;
+                };
+                return context;
+            };
+            try {
+                preview = await new VisualPreview(surface, true);
+            } finally {
+                delete surface.getContext;
+                if (context) delete context.configure;
+            }
+            enableAsyncPipelines(device);
+        }
         if (JSON.parse(preview.render_status()).kind !== 'Production') preview.set_production(true);
     }
     function configure(task) {

@@ -122,6 +122,7 @@
         #rate-select { padding-inline: 7px 23px; background-position: right 5px center; }
         .live { padding: 12px 4px 4px; color: var(--sub); flex-wrap: wrap; overflow-wrap: anywhere; }
         #auto-hint { margin: 0 0 12px; color: var(--sub); font-size: 13px; }
+        #prepare-shader { margin-top: 8px; width: 100%; }
         #camera-help { padding-inline: 4px; font-size: 12px; color: var(--muted); }
         #frame-stats, #hybrid-value { color: var(--accent); }
         #warnings, #selection-report, #flash-warning, #page-problem, #transition {
@@ -358,6 +359,7 @@
                 </div>
                 <p id="camera-help">Drag to pan · Scroll or pinch to zoom</p>
                 <div id="transition" role="status"></div>
+                <button id="prepare-shader" hidden></button>
                 <div id="page-problem" role="alert"></div>
                 <div id="selection-report" aria-live="polite"></div>
             </section>
@@ -389,7 +391,8 @@
                             </select>
                         </label>
                     </div>
-                    <p id="auto-hint">Interpreter starts immediately. Auto prepares up to 10 ranked programs in the background. One frame uses Interpreter.</p>
+                    <p id="auto-hint">Auto starts with Interpreter. It prepares up to 10 programs in the background where supported, or offers a pause to compile. One frame uses Interpreter.</p>
+                    <label class="check" hidden><input type="checkbox" id="background-shaders" checked autocomplete="off">Prepare shaders during playback</label>
                     <details id="interpreter-settings">
                         <summary>Interpreter settings<span id="interpreter-profile"></span></summary>
                         <form id="interpreter-form" autocomplete="off">
@@ -1126,7 +1129,7 @@ Visual(
 
         const bindings = new URL('./demos-pkg/towers_demos.js?v=6c1adc08ce3d3d08c0b6cc91ed5f5a05d771c27b0d2705ec19fbbe84af3ca152', import.meta.url);
         const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=6c1adc08ce3d3d08c0b6cc91ed5f5a05d771c27b0d2705ec19fbbe84af3ca152', import.meta.url);
-        const workerURL = new URL('./visual_worker.js?v=6f8490e3e0eeb3aae79558c06545d13e4727218b6dacde1bb5def18e21279734', import.meta.url);
+        const workerURL = new URL('./visual_worker.js?v=772ec23762181e0f43de2ae31c9c3c7eb9f5740dac02ab6e962b8f5afac5f1e0', import.meta.url);
         let binary, live, overlay, replacing;
         let sceneChange = null;
 
@@ -1189,18 +1192,16 @@ Visual(
             });
         });
         function initializeLive(createLiveRenderer) {
-            // With both APIs backed by software, the driver can serialize cold
-            // links across contexts, including the interpreter's live device.
-            // Inspect the existing context only when WebGPU reported fallback.
-            let software = false;
-            if (document.getElementById('backend-note')?.hidden === false &&
-                JSON.parse(preview.render_status()).backend === 'WebGL2') {
-                const gl = canvas.getContext('webgl2');
-                const info = gl?.getExtension('WEBGL_debug_renderer_info');
-                software = !!info && /SwiftShader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
-            }
+            const prepare = document.getElementById('prepare-shader');
+            const background = document.getElementById('background-shaders');
+            prepare.addEventListener('click', () => {
+                if (stopped || switching || prepare.hidden) return;
+                if (!isPaused) btnPause.click();
+                live.preparePaused();
+            });
             live = createLiveRenderer({
-                base:preview, bindings:bindings.href, binary, software,
+                base:preview, bindings:bindings.href, binary,
+                allowBackground:()=>background.checked,
                 open(size) {
                     if (!window.Worker || !canvas.transferControlToOffscreen)
                         throw Error('Background rendering unavailable');
@@ -1215,15 +1216,42 @@ Visual(
                     const worker = new Worker(workerURL, {type:'module',name:'Towers shaders'});
                     return {worker,surface};
                 },
-                reveal(visible) {
+                reveal(visible, frozen) {
                     if (overlay && (visible || !replacing)) overlay.style.visibility = visible ? 'visible' : 'hidden';
                     if (visible) replacing = null;
                     ranked = null;
                     nextStatus = 0;
-                    renderDirty = true;
+                    // The worker has already drawn the paused pose. Retain
+                    // any input received after that draw without repeating it.
+                    if (!frozen) renderDirty = true;
                 },
-                notify(text) { transition.textContent = text; },
+                notify(text, action) {
+                    transition.textContent = text;
+                    prepare.hidden = !action;
+                    if (action) {
+                        prepare.dataset.mode = action;
+                        updatePrepareLabel();
+                    }
+                },
             });
+            if (live.asyncPipelines) {
+                background.parentElement.hidden = false;
+                background.addEventListener('change', () => {
+                    // This preference controls pending and future work. Leave
+                    // an already visible accelerated scene running as it is.
+                    if (stopped || switching || !accepted || live.current() !== preview ||
+                        mode.value === 'Interpreter') return;
+                    restartLive();
+                    renderDirty = true;
+                });
+            }
+        }
+
+        function updatePrepareLabel() {
+            const button = document.getElementById('prepare-shader');
+            if (button.hidden) return;
+            const label = (isPaused ? 'Prepare ' : 'Pause & prepare ') + button.dataset.mode;
+            if (button.textContent !== label) button.textContent = label;
         }
 
         function restartLive() {
@@ -1294,11 +1322,15 @@ Visual(
                     // Probe once at gallery startup, before creating a device. A
                     // fallback WebGPU adapter can coexist with ordinary WebGL2.
                     // Unknown capabilities retain the normal WebGPU preference.
-                    if (allowWebGPU && backend !== 'webgpu' && navigator.gpu.requestAdapter &&
+                    if (allowWebGPU && navigator.gpu.requestAdapter &&
                         document.body.hasAttribute('data-auto-backend')) {
                         try {
                             const adapter = await navigator.gpu.requestAdapter();
-                            preferGL = adapter?.info?.isFallbackAdapter === true;
+                            const fallback = adapter?.info?.isFallbackAdapter === true;
+                            preferGL = fallback && backend !== 'webgpu';
+                            // A URL can force the API. It cannot turn a
+                            // software adapter into a background compiler.
+                            document.getElementById('background-shaders').checked = !fallback;
                         } catch { /* The renderer still gets its usual initialization attempt. */ }
                     }
                     try {
@@ -1458,6 +1490,7 @@ Visual(
         const displayInfo = document.getElementById('display-info');
         const frameStats = document.getElementById('frame-stats');
         function syncSelectors(state) {
+            if (live) updatePrepareLabel();
             displayInfo.textContent = state.backend + '  ·  ' + canvas.width + ' × ' + canvas.height;
             frameStats.textContent = stopped ? 'Stopped' : isPaused ? 'Paused' :
                 Number.isFinite(state.fps) ? state.fps.toFixed(1) + ' fps' : '';
@@ -1771,6 +1804,8 @@ Visual(
                 (a.draws ?? 'not issued') + ' · waited ' + ms(a.waitMs) +
                 ' · source ' + ms(a.generationMs) + ' · module ' + ms(a.moduleMs) +
                 ' · pipeline ' + ms(a.pipelineMs) + ' · checked ' + ms(a.checkedMs));
+            if (data.asyncPipeline)
+                lines.push('Pipeline measures the call that starts compilation. Checked preparation includes the wait for the asynchronous pipeline.');
             lines.push('Request includes preparation and completion, excluding time queued for the renderer. Completion includes submission, rendering and verification. The GPU pass measures colour rendering where a valid device clock is available. Remaining time is the difference between clocks. The browser may use software rendering.');
             return lines.join('\n\n');
         }
@@ -1798,7 +1833,7 @@ Visual(
                         replacing = null;
                     }
                 }
-                if (!stopped && desiredPixels && !firstDraw) live.advance();
+                if (!stopped && desiredPixels && !firstDraw) live.advance({playing:!isPaused, dirty:renderDirty});
             }
             const active = foreground();
             active.set_playback(!isPaused && !stopped);
@@ -1843,7 +1878,7 @@ Visual(
                     const active = foreground();
                     const ready = singleFrame ? !active.render_busy() : active.render_can_submit();
                     if (ready) {
-                        if (!stopped) for (const animate of fieldAnimations) animate();
+                        if (!stopped && !live?.preparingPaused()) for (const animate of fieldAnimations) animate();
                         if (singleFrame || renderDirty || !isPaused) {
                             if (!isPaused && playStartTime === null) playStartTime = timestamp;
                             if (live && firstDraw) {
