@@ -226,22 +226,6 @@
     "flash_warning": "Brief muzzle flash"
   },
   {
-    "slug": "red_junk",
-    "title": "Red junk",
-    "group": "tidal",
-    "mod": "tidal",
-    "path": "red_junk.ron",
-    "visual_id": "tidal:visual:red_junk",
-    "camera": {
-      "width": 784.0,
-      "height": 496.0,
-      "center": [
-        0.0,
-        0.0
-      ]
-    }
-  },
-  {
     "slug": "ember",
     "title": "Solar Flare",
     "group": "tidal",
@@ -318,6 +302,22 @@
       "center": [
         0.0,
         0.0
+      ]
+    }
+  },
+  {
+    "slug": "federalist_folio",
+    "title": "The Federalist No. 1",
+    "group": "showcase",
+    "mod": "demo",
+    "path": "federalist_folio.ron",
+    "visual_id": "demo:visual:federalist_folio",
+    "camera": {
+      "width": 768,
+      "height": 1008,
+      "center": [
+        0,
+        0
       ]
     }
   }

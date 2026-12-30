@@ -1,0 +1,20 @@
+Visual(
+    id: "demo:visual:radius_history",
+    visual: [
+        Visual(
+            name: "core",
+            fields: {"goal": 16},
+            mutable_fields: {
+                "reach": MutableField(
+                    initial: 16,
+                    update: E("clamp(mix(reach, 0, 1 - 1 / (1 + max(0, node.dt))) + goal * (1 - 1 / (1 + max(0, node.dt))), min(reach, goal), max(reach, goal))"),
+                ),
+            },
+            visual: [
+                Circle(radius: E("reach"), fill: "#238bd3"),
+                Circle(radius: 3, offset: (E("goal"), -55), fill: "#e99942"),
+            ],
+        ),
+        Circle(radius: 3, offset: (E("'core.goal'"), 55), fill: "#76dfa7"),
+    ],
+)

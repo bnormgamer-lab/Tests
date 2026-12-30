@@ -1,0 +1,2 @@
+// @towers-plan ["demo:mission:crossing","41","1801","20","Guard both lanes.",[["watch","Zapper","demo:tower:watch","demo:tower:plan_watch","10","Long reach."],["lance","Zapper","demo:tower:lance","demo:tower:plan_lance","20","Hard hit at short range."]]]
+[Zapper(id:"demo:tower:lance",extends:"demo:tower:watch",display_name:"Lance",cost:20,range:2.5,on_fire:Action(effects:[Damage(100)]))]

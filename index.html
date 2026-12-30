@@ -38,7 +38,7 @@
             stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
         }
         h2 svg, .mark, #editor-pane svg { color: var(--accent); }
-        header, main { width: min(600px, 100% - 16px); margin-inline: auto; }
+        header, main, #missions { width: min(600px, 100% - 16px); margin-inline: auto; }
         header, .brand, .view-tools, .stepper, .time-controls, .live, .subhead, h2,
         .check, .measure-row, .queue, .actions, .controls, #hybrid-budget, summary {
             display: flex; align-items: center; gap: 8px;
@@ -254,7 +254,7 @@
             h1 { font-size: 16px; }
             h1::before { margin-inline: 6px 14px; }
             #open-editor svg { display: block; }
-            #file-select { font-size: 19px; }
+            #file-select { font-size: 19px; line-height: 1.4; }
             .view-tools, .time-controls { gap: 12px; }
             #time-display, .live, #hybrid-value { font-size: 13px; }
             #camera-help { font-size: 13px; }
@@ -271,7 +271,7 @@
         }
         @media (min-width: 1024px) {
             :root { --gap: 18px; --pad: 20px; }
-            header, main { width: min(1152px, 100% - 48px); }
+            header, main, #missions { width: min(1152px, 100% - 48px); }
             header { min-height: 76px; }
             main { padding-top: 24px; }
             #render-pane { grid-template-columns: 600px minmax(0,1fr); gap: clamp(20px,3vw,40px); }
@@ -302,10 +302,47 @@
             .viewport { max-width: calc(100svh - 198px); margin-inline: auto; }
         }
         @media (min-width: 660px) and (max-height: 540px) {
-            header, main { width: min(980px, 100% - 24px); }
+            header, main, #missions { width: min(980px, 100% - 24px); }
             #render-pane { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: 14px; }
             .render-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
             .render-controls > :first-child { grid-column: 1/-1; }
+        }
+        #watch, #plan { color: var(--accent); font-weight: 550; text-underline-offset: 4px; white-space: nowrap; }
+        #watch:hover, #plan:hover { text-decoration-thickness: 2px; }
+        #missions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+            padding-block: 10px; border-bottom: 1px solid var(--line); color: var(--warning); }
+        #missions a { min-height: var(--tap); display: inline-flex; align-items: center;
+            border-radius: 9px; background: var(--soft); color: var(--accent); font-weight: 620;
+            padding: 8px 14px; text-underline-offset: 4px; }
+        .actions label { color: var(--muted); }
+        .actions select { color: var(--text); }
+        fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+        #mode-report:empty, #catalogue:empty, #catalogue .diagnostics:empty { display: none; }
+        #mode-report, .diagnostics { color: #ffd29a; overflow-wrap: anywhere; margin-block: 12px; }
+        #picture-state { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+        #picture-state.stale { color: #ffd29a; }
+        #mission-pane, #lab-pane { margin-bottom: 16px; }
+        #lab-pane .controls { margin: 8px 0 0; }
+        #lab-pane .picker { flex: 1 1 180px; }
+        #lab-pane button { align-self: end; }
+        #catalogue { margin-top: 16px; overflow-wrap: anywhere; }
+        #catalogue h3 { font-size: 15px; color: var(--accent); }
+        .table-wrap { overflow: auto; margin-block: 16px; }
+        table { border-collapse: collapse; width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
+        caption { text-align: left; font-size: 15px; font-weight: 650; padding-bottom: 6px; }
+        td, th { border-bottom: 1px solid var(--rule); padding: 8px; vertical-align: top; white-space: pre; }
+        th { font-weight: 500; color: var(--muted); }
+        td button { min-height: 32px; padding: 4px 10px; }
+
+        header, .actions { flex-wrap: wrap; }
+        header .actions { display: flex; align-items: center; gap: 8px; }
+        #libraries { flex-wrap: wrap; }
+        #library-select { max-width: 35%; }
+        #file-select { min-width: min(185px,100%); }
+        #list-errors { color: #ffd29a; overflow-wrap: anywhere; }
+        @media (max-width: 480px) {
+            #library-select { flex: 1 0 100%; max-width: 100%; }
+            #file-select { min-width: 0; }
         }
     </style>
 </head>
@@ -320,22 +357,60 @@
             Towers
             <h1>Shader gallery</h1>
         </div>
+        <div class="actions">
+            <a id="plan" href="./mission.html?plan=crossing" hidden>Plan a battle</a>
+            <a id="watch" href="./mission.html" hidden>Watch mission</a>
+            <label for="page-mode">View</label>
+            <select id="page-mode" disabled>
+                <option value="editor">Editor</option>
+                <option value="mission">Mission</option>
+                <option value="lab">Catalogue lab</option>
+            </select>
         <button id="quick-zoom" title="Open Mandelbrot" aria-label="Open Mandelbrot">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0-7-9-7-12-1a4 4 0 1 0 0 6c3 6 12 6 12-1l-2-2z"/><circle cx="11" cy="4" r="2"/><circle cx="11" cy="20" r="2"/></svg>
             <span>Mandelbrot</span>
         </button>
         <button id="open-editor" aria-controls="editor-pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg> Edit RON</button>
+        </div>
     </header>
+    <nav id="missions" aria-label="Play a battle" hidden></nav>
     <main>
         <div id="render-pane">
-            <section class="stage" aria-label="Scene preview">
-                <div class="view-tools">
+            <section class="stage" aria-label="Preview">
+                <fieldset id="libraries" class="view-tools">
+                    <select id="library-select" aria-label="Library" aria-describedby="gallery-error scenario-error" disabled>
+                        <option value="gallery">Gallery</option>
+                        <option value="scenarios">Original scenarios</option>
+                    </select>
                     <select id="file-select" aria-label="Scene" autocomplete="off"><option disabled selected value="gallery:lotus">Two in the Current</option></select>
                     <div class="stepper">
                         <button id="previous" title="Previous scene" aria-label="Previous scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
                         <button id="next" title="Next scene" aria-label="Next scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
                     </div>
-                </div>
+                </fieldset>
+                <fieldset id="mission-pane" hidden disabled>
+                    <label class="picker">Mission visual<select id="mission-visual"></select></label>
+                </fieldset>
+                <fieldset id="lab-pane" hidden disabled>
+                    <div class="controls">
+                        <label class="picker">Source<select id="lab-source"></select></label>
+                        <button id="lab-add">Add catalogue</button>
+                    </div>
+                    <div class="controls">
+                        <label class="picker">Slot and generation<select id="lab-slot"></select></label>
+                        <button id="lab-drop">Drop</button>
+                        <button id="lab-replace">Replace</button>
+                    </div>
+                    <div class="controls">
+                        <label class="picker">Visual<select id="lab-visual"></select></label>
+                        <button id="lab-create">Create instance</button>
+                        <button id="lab-refresh">Refresh report</button>
+                    </div>
+                    <p class="tip">Dropping a catalogue keeps its instances. Replacing it builds a new generation. Leaving the lab clears this visit.</p>
+                </fieldset>
+                <div id="mode-report" role="status"></div>
+
+                <div id="list-errors" role="alert"></div>
                 <div class="viewport">
                     <canvas id="gpu" width="600" height="600" aria-label="Live visual render" aria-describedby="camera-help"></canvas>
                 </div>
@@ -357,11 +432,20 @@
                     <span id="display-info">Starting renderer…</span>
                     <span id="frame-stats"></span>
                 </div>
+                <div id="picture-state" class="stale">Picture pending</div>
                 <p id="camera-help">Drag to pan · Scroll or pinch to zoom</p>
                 <div id="transition" role="status"></div>
                 <button id="prepare-shader" hidden></button>
                 <div id="page-problem" role="alert"></div>
                 <div id="selection-report" aria-live="polite"></div>
+                <div id="gallery-retry" hidden>
+                    <span id="gallery-error" role="alert"></span>
+                    <button aria-describedby="gallery-error">Retry gallery</button>
+                </div>
+                <div id="scenario-retry" hidden>
+                    <span id="scenario-error" role="alert"></span>
+                    <button aria-describedby="scenario-error">Retry original scenarios</button>
+                </div>
             </section>
             <aside aria-label="Render settings">
                 <section class="box">
@@ -391,6 +475,13 @@
                             </select>
                         </label>
                     </div>
+                        <div class="picker reader-choice" id="secondary-reader" hidden aria-label="Secondary reader">
+                            <label for="secondary-dispatch">Dispatch</label>
+                            <select id="secondary-dispatch" disabled aria-label="Interpreter dispatch"
+                                title="Switch tests operation codes directly. Grouped first narrows the range. Compiled uses no reader.">
+                                <option>Switch</option><option value="Grouped">Grouped</option>
+                            </select>
+                        </div>
                     <p id="auto-hint">Auto starts with Interpreter. It prepares up to 10 programs in the background where supported, or offers a pause to compile. One frame uses Interpreter.</p>
                     <label class="check" hidden><input type="checkbox" id="background-shaders" checked autocomplete="off">Prepare shaders during playback</label>
                     <details id="interpreter-settings">
@@ -462,10 +553,10 @@
                     </div>
                     <p class="tip">Stop rendering to freeze a scene. Use One frame to compare settings at the same instant.</p>
                 </section>
-                <section id="fields-panel" class="box" aria-label="Scene fields"></section>
+                <fieldset id="fields-panel" class="box" aria-label="Scene fields"></fieldset>
                 <section class="box frame">
                     <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-9 2 2h3"/></svg>Frame details</h2>
-                    <div id="comparison"></div>
+                    <div id="comparison" role="status"></div>
                     <p id="backend-note" class="tip" hidden></p>
                     <details id="hybrid-details" hidden>
                         <summary>Selected programs and work estimates</summary>
@@ -482,8 +573,10 @@
                 </section>
             </aside>
         </div>
+        <section id="catalogue" class="box" aria-label="Catalogue report"></section>
         <details id="editor-pane" class="box">
             <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg>RON editor</summary>
+            <fieldset id="editor-controls">
             <div class="selector-row">
                 <label for="mod-input">Mod</label>
                 <input type="text" id="mod-input" value="demo" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="Source mod">
@@ -506,10 +599,26 @@
                 <button id="back">Back to scene</button>
             </div>
             <p class="shortcuts"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to compile · <kbd>Ctrl</kbd> + <kbd>S</kbd> to save</p>
+            </fieldset>
         </details>
     </main>
 
     <script type="module">
+        // Discovery does not wait for a renderer or an opening scene.
+        const missionMenu = './mission_plans.mjs?v=030564abdc7af956608392370ac7b187b5ee72264ab8ff5eba9745db81d04097';
+        if (missionMenu) {
+            const links = document.getElementById('missions');
+            import(missionMenu).then(({choices,planLink}) => {
+                for (const choice of choices) {
+                    if (choice.key !== 'crossing') links.append(planLink(choice));
+                }
+                links.hidden = !links.childElementCount;
+            }).catch(error => {
+                links.textContent = 'Cannot load battle choices. ' + error;
+                links.hidden = false;
+            });
+        }
+
         // ── Application state ───────────────────────────────────────
 
         const entries = new Map();
@@ -519,12 +628,23 @@
         let flashWarning = null;
         let revision = 0;
         let due = false;
+        let unoffered = null;
+        let pendingRead = null;
+        let view = 'editor';
+        let visit = 0;
+        let parked = null;
+        let labIntent = 0;
+        let editorFocus = null;
+        const control = id => document.getElementById(id);
+        const pageMode = control('page-mode');
+        const modeReport = control('mode-report');
+        const pictureState = control('picture-state');
+        const catalogue = control('catalogue');
         let accepted = false;
         let source = null;             // Last accepted text, never an unvalidated draft.
         let pendingEditor = null;      // Large sources only enter the DOM on demand.
         let switching = false;
         let firstDraw = false;
-        let rerankRequested = false;
         let preview = null;
         let desiredPixels = 0;
         let configuredPixels = null;
@@ -557,6 +677,7 @@
         const rateSelect = document.getElementById('rate-select');
         const fieldsPanel = document.getElementById('fields-panel');
         const fileSelect = document.getElementById('file-select');
+        const librarySelect = control('library-select');
         const idSelect = document.getElementById('id-select');
         const lineNumsEl = document.getElementById('line-numbers');
         const lineNumsText = document.getElementById('line-numbers-text');
@@ -700,42 +821,59 @@ Visual(
         function beginIntent(loading = false) {
             if (switching && !loading) undoSceneChange();
             clearTimeout(compileTimer);
+            compileTimer = null;
+            pendingRead = null;
             due = false;
             return ++revision;
         }
 
+        function scheduleOffer() {
+            const current = unoffered = revision;
+            compileTimer = setTimeout(() => {
+                if (revision !== current || unoffered !== current) return;
+                compileTimer = null;
+                submitText();
+            }, 500);
+        }
+
         function draftChanged() {
+            if (view !== 'editor') return;
             pendingEditor = null;
             beginIntent();
             if (entryIntent) entryIntent.requestedId = null;
+            if (entryIntent) entryIntent.library = false;
             warningsEl.replaceChildren();
             updateLineNumbers();
-            compileTimer = setTimeout(submitText, 500);
+            scheduleOffer();
         }
         textarea.addEventListener('input', draftChanged);
 
         function modChanged() {
+            if (view !== 'editor') return;
+            if (entryIntent) entryIntent.library = false;
             beginIntent();
             warningsEl.replaceChildren();
-            compileTimer = setTimeout(submitText, 500);
+            scheduleOffer();
         }
         modInput.addEventListener('input', modChanged);
-        modInput.addEventListener('change', modChanged);
 
         function compileNow() {
+            if (view !== 'editor') return;
+            if (entryIntent) entryIntent.library = false;
             beginIntent();
             submitText();
         }
 
         function applyLoadedEntry(key, entry, text, intent) {
+            pendingRead = null;
             if (sceneChange) sceneChange.loaded = performance.now();
             activeEntryKey = key;
             currentPath = entry ? entry.path : 'demo.ron';
             modInput.value = entry ? entry.mod : 'demo';
             pendingEditor = text;
             if (editor.open) showSource();
-            entryIntent = intent;
-            if (key && entries.has(key)) fileSelect.value = key;
+            entryIntent = {...intent,library:!!key && !key.startsWith('local:')};
+            fileSelect.value = key ?? '';
             warningsEl.replaceChildren();
             submitText();
         }
@@ -770,26 +908,32 @@ Visual(
         }
 
         function submitText() {
+            if (view !== 'editor') return;
             clearTimeout(compileTimer);
+            compileTimer = null;
             due = !preview;
-            if (!preview) return;
-            renderDirty = true;
+            if (!preview) {
+                unoffered = revision;
+                return;
+            }
+            unoffered = null;
             const submittedText = pendingEditor ?? textarea.value;
             const submittedMod = modInput.value;
             const submittedPath = currentPath;
-            const requestedId = entryIntent ? entryIntent.requestedId : null;
+            const requestedId = entryIntent?.requestedId ?? undefined;
+            const library = entryIntent?.library === true;
+            if (entryIntent) entryIntent.library = false;
             const camJson = cameraIntentJson(entryIntent);
             try {
                 const result = JSON.parse(
-                    preview.edit_text(submittedText, submittedMod, submittedPath, requestedId, camJson)
+                    library ? preview.open_scene(submittedText, submittedMod, submittedPath, requestedId, camJson)
+                            : preview.edit_text(submittedText, submittedMod, submittedPath, requestedId, camJson)
                 );
                 displayReport(warningsEl, result);
                 if (result.outcome === 'refreshed') {
+                    renderDirty = true;
                     accepted = true;
-                    source = {id:result.shown, text:submittedText, mod:submittedMod, path:submittedPath,
-                        // A worker cannot inherit mutable host history. Keep those
-                        // scenes on their original instance for live playback.
-                        stateful:submittedText.includes('mutable_fields')};
+                    source = {id:result.shown, text:submittedText, mod:submittedMod, path:submittedPath};
                     firstDraw = true;
                     if (switching && sceneChange) {
                         sceneChange.scene = result.shown;
@@ -798,6 +942,8 @@ Visual(
                     }
                     switching = false;
                     problem('');
+                    if (document.body.hasAttribute('data-zoom-gallery'))
+                        prepareScene(library ? activeEntryKey : null, result.shown);
                     restartLive();
                     if (entryIntent !== null) {
                         setFlashWarning(result.shown === null ? null : entryIntent.flashWarning);
@@ -826,13 +972,13 @@ Visual(
         }
 
         function chooseVisual() {
-            if (!preview) return;
+            if (!preview || view !== 'editor') return;
             try {
-                renderDirty = true;
                 const result = JSON.parse(preview.show_visual(idSelect.value));
                 idSelect.value = result.shown ?? '';
                 displayReport(selectionReport, result);
                 if (result.outcome === 'shown') {
+                    renderDirty = true;
                     source = {...source, id:result.shown};
                     firstDraw = true;
                     restartLive();
@@ -843,24 +989,27 @@ Visual(
             }
         }
 
-        // ── Curated gallery manifest & sources ────────────────────
+        // ── Curated gallery manifest & lazy entry loading ─────────
 
         // Read the declared option before replacing it. A restored selection
         // or an older menu order must not choose the opening scene.
         const publicOpening = fileSelect.querySelector('option[selected]').value;
         const openingScene = publicOpening || 'gallery:articulated_dragon';
-        const galleryVersion = '?v=39cf3e2f8207fdfc59ec5b40d4de6da75f0f5cbafad5c748f500290c29658d85';
+        const galleryVersion = '?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855';
 
         function entryUrl(entry) {
-            if (entry.group === 'legacy' || entry.group === 'showcase') return './assets/demo_scenarios/' + entry.path;
+            if (entry.group !== 'tidal') return './assets/demo_scenarios/' + entry.path;
             return './assets/tidal_atlas/catalog/' + entry.path;
         }
 
         function listFiles() {
-            const selected = activeEntryKey ?? openingScene;
-            fileSelect.replaceChildren(...Array.from(entries, ([key, entry]) =>
-                new Option(entry.title, key, key === openingScene, key === selected)));
-            fileSelect.value = selected;
+            fileSelect.replaceChildren();
+            for (const [key, entry] of entries) {
+                if (key.startsWith('local:') || key.startsWith(librarySelect.value === 'gallery' ? 'gallery:' : 'scenario:')) {
+                    fileSelect.add(new Option(entry.title, key));
+                }
+            }
+            fileSelect.value = activeEntryKey ?? (entries.has(openingScene) ? openingScene : '');
         }
 
         // A choice joins its own download or starts one immediately, even
@@ -893,6 +1042,7 @@ Visual(
         }
 
         async function selectEntry(key) {
+            if (view !== 'editor') return;
             const entry = entries.get(key);
             if (!entry) {
                 if (activeEntryKey && entries.has(activeEntryKey)) {
@@ -901,24 +1051,30 @@ Visual(
                 problem('Cannot load ' + key);
                 return;
             }
+            const owner = visit;
             const current = beginIntent(true);
-            fileSelect.value = key;
             startSceneChange(key);
+            const eligible = () => owner === visit && current === revision;
             if (entry.text === null) {
+                pendingRead = entry.path;
+                // Until the fetch commits, the visible filename must still describe the draft.
+                fileSelect.value = activeEntryKey ?? key;
                 try {
                     await readSource(entry);
                 } catch (error) {
-                    if (current === revision) {
+                    if (eligible()) {
+                        pendingRead = null;
+                        undoSceneChange();
                         if (activeEntryKey && entries.has(activeEntryKey)) {
                             fileSelect.value = activeEntryKey;
                         }
-                        undoSceneChange();
                         problem('Could not load ' + entry.path + ' — ' + error);
+                        if (unoffered !== null) scheduleOffer();
                     }
                     return;
                 }
             }
-            if (current !== revision) return;
+            if (!eligible()) return;
             const intent = key.startsWith('gallery:')
                 ? {
                     requestedId: entry.visualId,
@@ -930,9 +1086,9 @@ Visual(
                     cameraIntent: 'reset',
                     flashWarning: null,
                 };
-            if (document.body.hasAttribute('data-zoom-gallery')) prepareScene(key);
+            problem('');
             applyLoadedEntry(key, entry, entry.text, intent);
-            if (publicOpening && !preloadStarted) {
+            if (accepted && !preloadStarted) {
                 preloadStarted = true;
                 requestAnimationFrame(() => setTimeout(preloadGallery, 0));
             }
@@ -942,55 +1098,169 @@ Visual(
         // comparisons across scenes and restore the previous settings when leaving.
         let manualSettings = false;
         let previousSettings = null;
-        function prepareScene(key) {
-            const zoom = key === 'gallery:mandelbrot';
-            if (!zoom && previousSettings) {
+        function prepareScene(key, shown) {
+            if (key === 'gallery:mandelbrot') {
+                if (!shown || shown !== entryIntent.requestedId || stopped || isPaused ||
+                    manualSettings || measurement.checked) return;
+                // Reopening the zoom restarts playback without borrowing the controls twice.
+                pausedTime = 0;
+                playStartTime = null;
+                supersededTime = null;
+                if (previousSettings) return;
+                previousSettings = {resolution: resolution.value};
+                resolution.value = 'hd';
+            } else {
+                if (!previousSettings) return;
                 const saved = previousSettings;
                 previousSettings = null;
                 resolution.value = saved.resolution;
-                resizeCanvas();
             }
-            if (!zoom || stopped) return;
-            pausedTime = 0;
-            playStartTime = null;
-            supersededTime = null;
-            if (manualSettings || !preview || measurement.checked || previousSettings) return;
-            previousSettings = {resolution: resolution.value};
-            resolution.value = 'hd';
+            // The accepted edit fitted the old backing size. Refit only an
+            // authored frame. At zero extent the preview already defers it.
+            const before = desiredPixels;
             resizeCanvas();
+            if (before && desiredPixels && before !== desiredPixels &&
+                typeof entryIntent?.cameraIntent === 'object') preview.reset_camera();
         }
 
         function onFileChange() {
             void selectEntry(fileSelect.value);
         }
 
+        async function loadScenarios() {
+            try {
+                const response = await fetch('./assets/demo_scenarios/manifest.json' + galleryVersion);
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const names = await response.json();
+                if (!Array.isArray(names) || !names.length) throw new Error('empty or invalid list');
+                const list = new Map();
+                for (const path of names) {
+                    const key = 'scenario:' + path;
+                    if (typeof path !== 'string' || !/^[a-z0-9_]+\.ron$/.test(path) || list.has(key))
+                        throw new Error('invalid or duplicate scenario');
+                    list.set(key, {
+                        title: path.slice(0, -4).replaceAll('_', ' '),
+                        path, mod: 'demo', group: 'scenario', text: null,
+                    });
+                }
+                return list;
+            } catch (error) {
+                return error;
+            }
+        }
+
+        const legacyVisuals = new Map([
+            ['articulated_dragon','articulated_dragon_masterpiece'],
+            ['instance_spiral','a_instance_spiral'],
+        ]);
+
         async function loadGalleryManifest() {
             try {
                 const response = await fetch('./assets/gallery_manifest.json' + galleryVersion);
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const list = await response.json();
-                if (!Array.isArray(list)) throw new Error('manifest must be a JSON array');
+                if (!Array.isArray(list)) throw new Error('invalid list');
+                if (!list.length) return null;
+                const validText = value => typeof value === 'string' && value.trim();
+                const dimensions = n => Number.isFinite(n) && n > 0;
+                const gallery = new Map(), ids = new Set();
                 for (const item of list) {
-                    const key = 'gallery:' + item.slug;
-                    entries.set(key, {
-                        title: item.title,
-                        group: item.group,
-                        mod: item.mod,
-                        path: item.path,
-                        visualId: item.visual_id,
-                        camera: item.camera,
-                        flashWarning: item.flash_warning ?? null,
-                        text: null,
-                    });
+                    const {slug,title,group,mod,path,visual_id:visualId,camera} = item;
+                    const key = 'gallery:' + slug;
+                    const legacy = legacyVisuals.get(slug);
+                    const expected = legacy ? 'legacy' : mod === 'demo' ? 'showcase' : 'tidal';
+                    if (typeof slug !== 'string' || !/^[a-z0-9_]+$/.test(slug) || path !== slug + '.ron'
+                        || gallery.has(key) || !['demo','tidal'].includes(mod) || group !== expected
+                        || (legacy && mod !== 'demo') || visualId !== mod + ':visual:' + (legacy ?? slug)
+                        || ids.has(visualId) || !validText(title)
+                        || ('flash_warning' in item && !validText(item.flash_warning))
+                        || !dimensions(camera?.width) || !dimensions(camera.height)
+                        || !Array.isArray(camera.center) || camera.center.length !== 2
+                        || !camera.center.every(Number.isFinite)) throw new Error('invalid gallery entry');
+                    ids.add(visualId);
+                    gallery.set(key, {title,group,mod,path,visualId,camera,
+                        flashWarning:item.flash_warning ?? null,text:null});
                 }
+                for (const slug of legacyVisuals.keys()) {
+                    if (!gallery.has('gallery:' + slug)) throw new Error('missing legacy visual');
+                }
+                if (gallery.get('gallery:lotus')?.mod !== 'tidal'
+                    || gallery.get('gallery:mandelbrot')?.mod !== 'demo')
+                    throw new Error('missing or misplaced opening or zoom scene');
+                return gallery;
             } catch (error) {
-                problem('Could not load gallery manifest — ' + error);
+                return error;
             }
+        }
+
+        // Stage both lists before publishing entries. On retry the other library
+        // keeps its existing sources, pending reads and active selection.
+        function installLibraries([gallery,scenarios]) {
+            const curated = gallery instanceof Map ? gallery : entries;
+            if (curated.has('gallery:articulated_dragon')) {
+                for (const slug of legacyVisuals.keys()) {
+                    if (scenarios instanceof Map && !scenarios.has('scenario:' + slug + '.ron'))
+                        scenarios = new Error('missing original scenario');
+                }
+                const originals = scenarios instanceof Map ? scenarios : entries;
+                for (const [key,item] of curated) {
+                    if (key.startsWith('gallery:') && item.group === 'showcase'
+                        && originals.has('scenario:' + item.path)) {
+                        const conflict = new Error('duplicate scene across libraries');
+                        if (gallery instanceof Map) gallery = conflict;
+                        else scenarios = conflict;
+                        break;
+                    }
+                }
+            }
+            for (const [name,result] of [['gallery',gallery],['scenario',scenarios]]) {
+                if (result === undefined) continue;
+                const valid = result instanceof Map;
+                control(name + '-retry').hidden = valid;
+                const reason = result ?? 'empty list';
+                const message = valid ? '' : 'Could not load ' + name + ' manifest — ' + reason + '. ';
+                control(name + '-error').textContent = message;
+                if (valid) {
+                    for (const [key,entry] of result) entries.set(key,entry);
+                } else if (result !== null) {
+                    control('list-errors').append(message);
+                }
+            }
+        }
+
+        async function retryLibrary(name, button) {
+            if (button.disabled || button.parentElement.hidden || view !== 'editor') return;
+            button.disabled = true;
+            const owner = visit;
+            try {
+                const result = name === 'gallery' ? [await loadGalleryManifest()] : [,await loadScenarios()];
+                if (visit !== owner) return;
+                control('list-errors').textContent = '';
+                installLibraries(result);
+                listFiles();
+                fileSelect.value = activeEntryKey ?? '';
+                if (button.parentElement.hidden) librarySelect.focus();
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function openLibrary() {
+            if (view !== 'editor') return;
             listFiles();
+            const first = Array.from(fileSelect.options).find(option => !option.value.startsWith('local:'));
+            if (first) return selectEntry(first.value);
+            loadFallback();
+        }
+        librarySelect.addEventListener('change', openLibrary);
+        for (const name of ['gallery','scenario']) {
+            const button = control(name + '-retry').querySelector('button');
+            button.addEventListener('click', () => retryLibrary(name,button));
         }
 
         function loadFallback() {
             beginIntent();
+            control('list-errors').append('Showing the editor example. ');
             applyLoadedEntry(null, null, FALLBACK_RON, {
                 requestedId: null,
                 cameraIntent: 'reset',
@@ -1108,7 +1378,7 @@ Visual(
             revert.addEventListener('click', () => show(applied));
             form.addEventListener('submit', event => {
                 event.preventDefault();
-                if (!controls.disabled && !apply.disabled) onApply(draft());
+                if (view === 'editor' && !controls.disabled && !apply.disabled) onApply(draft());
             });
 
             return {
@@ -1127,9 +1397,9 @@ Visual(
         }
 
 
-        const bindings = new URL('./demos-pkg/towers_demos.js?v=4d72c35ad47f75363ea666120f8b73d3eef16c30889b0d49d5fc4060521f0561', import.meta.url);
-        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=4d72c35ad47f75363ea666120f8b73d3eef16c30889b0d49d5fc4060521f0561', import.meta.url);
-        const workerURL = new URL('./visual_worker.js?v=772ec23762181e0f43de2ae31c9c3c7eb9f5740dac02ab6e962b8f5afac5f1e0', import.meta.url);
+        const bindings = new URL('./demos-pkg/towers_demos.js?v=d6b802d5e7ff10efc325764e6073469aca03a9882c6111f58d8c77ba0b2835d8', import.meta.url);
+        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=d6b802d5e7ff10efc325764e6073469aca03a9882c6111f58d8c77ba0b2835d8', import.meta.url);
+        const workerURL = new URL('./visual_worker.js?v=0adb824c4f24451ffa6540f7e1b6612af44bf1736e4a35933067c9a3c1a400a6', import.meta.url);
         let binary, live, overlay, replacing;
         let sceneChange = null;
 
@@ -1167,7 +1437,8 @@ Visual(
                 start: performance.now(), title: entry.title, cached: entry.text !== null,
             };
             switching = true;
-            replacing = null;
+            if (overlay?.style.visibility === 'visible')
+                replacing = {previousTicket:JSON.parse(preview.render_status()).last?.ticket};
             live?.cancel();
             preview?.stop_rendering();
             nextStatus = 0;
@@ -1195,12 +1466,13 @@ Visual(
             const prepare = document.getElementById('prepare-shader');
             const background = document.getElementById('background-shaders');
             prepare.addEventListener('click', () => {
-                if (stopped || switching || prepare.hidden) return;
+                if (view !== 'editor' || stopped || switching || prepare.hidden) return;
                 if (!isPaused) btnPause.click();
                 live.preparePaused();
             });
             live = createLiveRenderer({
                 base:preview, bindings:bindings.href, binary,
+                available:()=>!!(window.Worker && canvas.transferControlToOffscreen),
                 allowBackground:()=>background.checked,
                 open(size) {
                     if (!window.Worker || !canvas.transferControlToOffscreen)
@@ -1260,7 +1532,10 @@ Visual(
 
         function restartLive() {
             if (!live) return;
-            const previousTicket = JSON.parse(preview.render_status()).last?.ticket;
+            if (view !== 'editor' || switching) return;
+            // On editor return the parked request resumes before controls refresh.
+            const state = JSON.parse(preview.render_status());
+            const previousTicket = state.last?.ticket;
             if (!firstDraw && overlay?.style.visibility === 'visible') replacing = {previousTicket};
             if (stopped) {
                 sceneChange = null;
@@ -1277,9 +1552,8 @@ Visual(
             // Live selections always take the primary interpreter path first.
             preview.set_compiled(false);
             live.select({mode:mode.value, source, previousTicket, slots:committedSlots, kib:committedKiB,
-                size:desiredPixels, profile:currentSettings, native:arithmetic.value === 'Standard',
-                measure:measurement.checked, rerank:rerankRequested});
-            rerankRequested = false;
+                size:desiredPixels, profile:currentSettings, native:state.arithmetic === 'Standard',
+                measure:state.measurement});
         }
 
         function foreground() {
@@ -1291,7 +1565,8 @@ Visual(
             try {
                 // Both realms instantiate the same compiled module. No second
                 // Wasm download or shader pack is needed by the worker.
-                [{default:init, VisualPreview}, {createLiveRenderer}, binary] = await Promise.all([
+                let api;
+                [api, {createLiveRenderer}, binary] = await Promise.all([
                     import(bindings.href), import(workerURL.href),
                     fetch(wasmURL).then(response => {
                         if (!response.ok) throw Error('Wasm HTTP ' + response.status);
@@ -1300,9 +1575,14 @@ Visual(
                             : response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
                     }),
                 ]);
+                ({default:init, VisualPreview} = api);
+                document.getElementById('plan').hidden = !['prepare_plan', 'check_plan', 'play_plan']
+                    .every(name => typeof api[name] === 'function');
+                document.getElementById('watch').hidden = typeof api.watch_mission !== 'function';
                 const wasm = await init({module_or_path:binary});
                 const required = ['set_compiled', 'set_hybrid', 'set_hybrid_source_kib', 'rank_again', 'hybrid_ranking', 'set_native', 'set_grouped', 'set_measurement', 'render_status',
-                    'render_busy', 'render_can_submit', 'set_interpreter', 'live_inputs'];
+                    'render_busy', 'render_can_submit', 'set_interpreter', 'live_inputs', 'enter_mode', 'mode_command',
+                    'open_scene', 'apply_live_inputs', 'configure_worker', 'live_decision'];
                 for (const name of required) {
                     if (typeof VisualPreview.prototype[name] !== 'function' ||
                         typeof wasm['visualpreview_' + name] !== 'function') {
@@ -1314,7 +1594,16 @@ Visual(
                 problem('Could not initialize JavaScript or Wasm — ' + error);
                 return;
             }
-            await loadGalleryManifest();
+            const libraries = await Promise.all([loadGalleryManifest(), loadScenarios()]);
+            installLibraries(libraries);
+            librarySelect.value = 'gallery';
+            pageMode.value = 'editor';
+            listFiles();
+            resolution.value = '1';
+            arithmetic.value = 'Standard';
+            mode.value = 'Interpreter';
+            measurement.checked = false;
+            control('background-shaders').checked = true;
             try {
                 resizeCanvas();
                 configuredPixels = desiredPixels;
@@ -1377,11 +1666,10 @@ Visual(
                 offerWebGL();
                 return;
             }
-            mode.disabled = arithmetic.disabled = stopRender.disabled = false;
-            statusEl.textContent = 'Ready';
+            librarySelect.disabled = pageMode.disabled = mode.disabled = arithmetic.disabled = stopRender.disabled = false;
             if (revision === 0) {
-                if (entries.size) void selectEntry(openingScene);
-                else if (!publicOpening) loadFallback();
+                if (entries.has(openingScene)) void selectEntry(openingScene);
+                else loadFallback();
             } else if (due) {
                 submitText();
             }
@@ -1438,11 +1726,13 @@ Visual(
         stopRender.addEventListener('click', () => {
             if (!stopped) {
                 resumeOnPlay = !isPaused;
+                const visibleTime = live?.restore();
+                if (visibleTime !== undefined) pausedTime = visibleTime;
                 if (resumeOnPlay) {
                     // Keep the shared host's last capture. Clicking Pause here
                     // would discard it and advance persistent fields twice.
                     const state = JSON.parse(foreground().render_status());
-                    pausedTime = state.time ?? (playStartTime === null ? 0 :
+                    pausedTime = visibleTime ?? state.time ?? (playStartTime === null ? 0 :
                         Math.max(0, performance.now() - playStartTime) / 1000 * timeRate);
                     isPaused = true;
                     btnPause.textContent = '▶︎';
@@ -1475,6 +1765,10 @@ Visual(
         });
         const arithmetic = document.getElementById('arithmetic');
         const dispatch = document.getElementById('dispatch');
+        const secondaryDispatch = document.getElementById('secondary-dispatch');
+        secondaryDispatch.addEventListener('change', () => {
+            if (view !== 'editor') changeSetting(() => preview.set_grouped(secondaryDispatch.value === 'Grouped'));
+        });
         const measurement = document.getElementById('measurement');
         const slotControls = document.getElementById('hybrid-controls');
         const slotRange = document.getElementById('hybrid-slots');
@@ -1501,7 +1795,12 @@ Visual(
             statusEl.textContent = state.error ? 'Check frame details' :
                 state.stage === 'verified' ? 'Verified' : state.stage;
             if (state.kind === 'Diagnostic') mode.value = 'Interpreter';
-            if (state.interpreter) settingsEditor.sync(state.interpreter, mode.value === 'Compiled');
+
+            if (view !== 'editor') {
+                mode.value = state.mode;
+                secondaryDispatch.value = state.dispatch;
+                secondaryDispatch.disabled = state.mode === 'Compiled';
+            } else if (state.interpreter) settingsEditor.sync(state.interpreter, mode.value === 'Compiled');
             if (state.stage === 'verified' || state.stage === 'unmeasured') {
                 statusEl.textContent = state.mode;
             }
@@ -1545,7 +1844,7 @@ Visual(
         function applyShaderMode() {
             const selected = mode.value;
             changeSetting(() => {
-                if (stopped) {
+                if (stopped || view !== 'editor') {
                     if (selected === 'Hybrid') {
                         preview.set_hybrid(committedSlots);
                         preview.set_hybrid_source_kib(committedKiB);
@@ -1561,6 +1860,7 @@ Visual(
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
+                freezeClock();
                 preview?.stop_rendering();
                 live?.cancel();
                 renderDirty = true;
@@ -1622,14 +1922,14 @@ Visual(
             if (mode.value === 'Hybrid' && kib !== committedKiB && Number.isInteger(kib) &&
                 kib >= 1 && kib <= Number(sourceKiB.max)) {
                 changeSetting(() => {
-                    if (stopped) preview.set_hybrid_source_kib(kib);
+                    if (stopped || view !== 'editor') preview.set_hybrid_source_kib(kib);
                     committedKiB = kib;
                 });
             }
             sourceKiB.value = String(committedKiB);
         });
         rerank.addEventListener('click', () => {
-            if (mode.value === 'Hybrid') changeSetting(() => { rerankRequested = true; preview.rank_again(); });
+            if (mode.value === 'Hybrid') changeSetting(() => { preview.rank_again(); });
         });
         rankingPanel.addEventListener('toggle', () => { nextStatus = 0; });
 
@@ -1736,6 +2036,8 @@ Visual(
             ];
             if (data.issue) info.push('Last submission ' + data.issue.device + '/' + data.issue.request +
                 ' · ticket ' + data.issuedTicket + ' · ' + data.unverified.length + ' awaiting verification');
+            if (last) info.push('Requested ' + mode.value + ' · executed ' + last.mode +
+                ' · input ' + last.inputRevision + ' · ticket ' + last.ticket + ' · rank ' + last.rankRevision);
             if (last && last.scene !== data.scene) info.push('Previous scene ' + last.scene);
             if (data.error) {
                 const hint = /scene programs|dedicated pipeline variants/.test(data.error)
@@ -1828,31 +2130,32 @@ Visual(
 
         function pollDrawing(timestamp) {
             if (live) {
-                if (switching || !accepted) return false;
+                if (view === 'editor' && (switching || !accepted)) return false;
                 if (sceneChange?.submitted) observeScene(JSON.parse(preview.render_status()));
                 if (replacing) {
                     const frame = JSON.parse(preview.render_status()).last;
-                    if (frame && frame.ticket !== replacing.previousTicket && frame.scene === source?.id) {
+                    if (frame?.issue && frame.ticket !== replacing.previousTicket && frame.scene === source?.id && frame.run === JSON.parse(preview.render_status()).run) {
                         overlay.style.visibility = 'hidden';
                         replacing = null;
                     }
                 }
-                if (!stopped && desiredPixels && !firstDraw) live.advance({playing:!isPaused, dirty:renderDirty});
+                if (view === 'editor' && !stopped && desiredPixels && !firstDraw) live.advance({playing:!isPaused, dirty:renderDirty});
             }
             const active = foreground();
             active.set_playback(!isPaused && !stopped);
-            const failed = active.render_failed();
+            const failed = preview.render_failed();
             let recover = false;
             if (failed && !stopped) stopAfterFailure();
-            if (failed || singleFrame || timestamp >= nextStatus) {
+            if (failed || stopped || timestamp >= nextStatus) {
                 nextStatus = timestamp + 200;
-                const state = JSON.parse(active.render_status());
+                const state = JSON.parse((failed ? preview : active).render_status());
                 if (failed && state.backend === 'WebGPU') offerWebGL();
                 if (!failed && !state.lost && state.last?.issue && !state.stale)
                     document.getElementById?.('retry-webgl')?.remove();
                 recover = singleFrame && state.lost;
                 if (failed || !state.lost) pauseAtFailure(state);
                 const text = summary(state);
+                showDelivery(state);
                 if (live && sceneChange && !failed) statusEl.textContent = 'Loading ' + sceneChange.title + '…';
                 updateRanking(state);
                 if (comparison.textContent !== text) comparison.textContent = text;
@@ -1868,23 +2171,25 @@ Visual(
         function renderLoop(timestamp) {
             try {
                 const allowed = !document.hidden && pollDrawing(timestamp);
-                // Clock zero belongs to the first drawable frame, even after a slow fetch.
-                const t = isPaused ? pausedTime :
-                    playStartTime === null ? 0 : Math.max(0, timestamp - playStartTime) / 1000 * timeRate;
-                if (t > Number(timeSlider.max)) timeSlider.max = String(10 * Math.ceil(t / 10));
-                timeSlider.value = t;
-                timeDisplay.textContent = t.toFixed(2) + 's';
                 // One frame observes a fully idle boundary. Live work uses
                 // available capacity, including while an earlier draw verifies.
                 if (allowed && desiredPixels &&
                     (!stopped || singleFrame) &&
                     (singleFrame || renderDirty || !isPaused || fieldAnimations.length)) {
                     const active = foreground();
-                    const ready = singleFrame ? !active.render_busy() : active.render_can_submit();
+                    const ready = singleFrame
+                        ? !active.render_busy() && (active.render_can_submit() || (active.render_failed() && JSON.parse(active.render_status()).lost))
+                        : active.render_can_submit();
                     if (ready) {
+                        // Clock zero belongs to the first drawable frame, even after a slow fetch.
+                        const t = isPaused ? pausedTime :
+                            playStartTime === null ? pausedTime : Math.max(0, timestamp - playStartTime) / 1000 * timeRate;
+                        if (t > Number(timeSlider.max)) timeSlider.max = String(10 * Math.ceil(t / 10));
+                        timeSlider.value = t;
+                        timeDisplay.textContent = t.toFixed(2) + 's';
                         if (!stopped && !live?.preparingPaused()) for (const animate of fieldAnimations) animate();
                         if (singleFrame || renderDirty || !isPaused) {
-                            if (!isPaused && playStartTime === null) playStartTime = timestamp;
+                            if (!isPaused && playStartTime === null) playStartTime = timestamp - pausedTime * 1000 / timeRate;
                             if (live && firstDraw) {
                                 if (sceneChange) sceneChange.submitted = performance.now();
                                 firstDraw = false;
@@ -1963,6 +2268,10 @@ Visual(
 
         function addField(field) {
             const row = document.createElement('div');
+            // A return restores the parked controls together with their animations.
+            // A replaced panel owns a different list even for the same field name.
+            const owner = fieldAnimations;
+            const installed = () => view === 'editor' && owner === fieldAnimations && row.parentElement === fieldsPanel;
             row.className = 'field-row';
             const label = document.createElement('label');
             label.textContent = field.name;
@@ -1997,6 +2306,7 @@ Visual(
             paint();
 
             function move(next, animation = false) {
+                if (!installed()) return;
                 try {
                     if (!Number.isFinite(next) || !(animation ? preview.animate_field(field.name, next) : preview.set_field_value(field.name, next))) {
                         throw new Error('Input was rejected');
@@ -2014,6 +2324,7 @@ Visual(
 
             slider.addEventListener('input', () => move(slider.valueAsNumber));
             maximum.addEventListener('change', () => {
+                if (!installed()) return;
                 const next = maximum.valueAsNumber;
                 if (Number.isFinite(next) && next > 0 && next >= value) max = next;
                 paint();
@@ -2025,6 +2336,7 @@ Visual(
                 animate.textContent = active ? '⏸' : '▶';
             }
             animate.addEventListener('click', () => {
+                if (!installed()) return;
                 active = !active;
                 showAnimation();
             });
@@ -2039,6 +2351,7 @@ Visual(
         }
 
         function updateFieldSliders() {
+            if (view !== 'editor') return;
             const fields = JSON.parse(preview.get_fields_json());
             fieldsPanel.replaceChildren();
             fieldAnimations = [];
@@ -2051,6 +2364,7 @@ Visual(
         document.getElementById('btn-compile').addEventListener('click', compileNow);
 
         function saveRon() {
+            if (view !== 'editor') return;
             const active = activeEntryKey ? entries.get(activeEntryKey) : null;
             const defaultName = active ? active.path : (currentPath || 'visual.ron');
             const filename = prompt('Save as:', defaultName);
@@ -2072,6 +2386,7 @@ Visual(
         });
 
         window.addEventListener('keydown', (e) => {
+            if (view !== 'editor') return;
             if (e.ctrlKey && e.key === 's') {
                 e.preventDefault();
                 saveRon();
@@ -2079,6 +2394,7 @@ Visual(
         });
 
         textarea.addEventListener('keydown', (e) => {
+            if (view !== 'editor') return;
             if (e.ctrlKey && e.key === 'Enter') {
                 e.preventDefault();
                 compileNow();
@@ -2093,6 +2409,7 @@ Visual(
         });
 
         modInput.addEventListener('keydown', (e) => {
+            if (view !== 'editor') return;
             if (e.ctrlKey && e.key === 'Enter') {
                 e.preventDefault();
                 compileNow();
@@ -2102,17 +2419,22 @@ Visual(
         // ── Load File button ──────────────────────────────────────
 
         document.getElementById('btn-load').addEventListener('click', () => {
+            if (view !== 'editor') return;
             document.getElementById('file-input').click();
         });
 
         document.getElementById('file-input').addEventListener('change', event => {
+            if (view !== 'editor') return;
             const file = event.target.files[0];
             if (!file) return;
             event.target.value = '';
             const current = beginIntent();
+            const owner = visit;
+            pendingRead = file.name;
             const reader = new FileReader();
             reader.onload = () => {
-                if (current !== revision) return;
+                if (owner !== visit || current !== revision) return;
+                problem('');
                 const key = 'local:' + file.name;
                 const existing = entries.get(key);
                 const entry = {
@@ -2134,7 +2456,10 @@ Visual(
                 });
             };
             reader.onerror = () => {
-                if (current === revision) problem('Cannot read ' + file.name + ' — ' + reader.error);
+                if (owner !== visit || current !== revision) return;
+                pendingRead = null;
+                problem('Cannot read ' + file.name + ' — ' + reader.error);
+                if (unoffered !== null) scheduleOffer();
             };
             reader.readAsText(file);
         });
@@ -2194,8 +2519,10 @@ Visual(
         let lastTouchX = 0;
         let lastTouchY = 0;
         let lastPinchDist = 0;
+        let touching = false;
 
         viewport.addEventListener('touchstart', (e) => {
+            touching = true;
             e.preventDefault();
             if (e.touches.length === 1) {
                 lastTouchX = e.touches[0].clientX;
@@ -2208,6 +2535,7 @@ Visual(
         }, { passive: false });
 
         viewport.addEventListener('touchmove', (e) => {
+            if (!touching) return;
             e.preventDefault();
             if (!preview) return;
             const rect = canvas.getBoundingClientRect();
@@ -2238,6 +2566,7 @@ Visual(
         }, { passive: false });
 
         function rebaseTouch(e) {
+            if (!e.touches.length) touching = false;
             lastPinchDist = 0;
             if (e.touches.length === 1) {
                 lastTouchX = e.touches[0].clientX;
@@ -2249,14 +2578,11 @@ Visual(
 
         // ── Dynamic canvas resize ───────────────────────────────
         function resizeCanvas() {
-            const size = Math.max(0, Math.min(window.innerWidth - 16, 600));
-            const scale = resolution.value;
-            const fixed = scale === 'hd' ? 1080 : scale === '1440' ? 1440 : 0;
-            desiredPixels = size ? (fixed || Math.round(size * Number(scale))) : 0;
+            const {size, pixels} = backingSize(resolution.value);
+            desiredPixels = pixels;
             canvas.style.width = size + 'px';
             // The pending constructor owns the initial backing store.
             if (openingPreview) return;
-            const pixels = desiredPixels;
             if (!pixels && preview) {
                 if (suspension) return;
                 // A positive configuration can still finish later, even with
@@ -2264,7 +2590,9 @@ Visual(
                 const observer = new MutationObserver(clear);
                 function clear() {
                     if (suspension !== observer || desiredPixels) return;
-                    if (!canvas.width && !canvas.height) return;
+                    // The pending constructor may still own a positive
+                    // configuration when the backing store already reads zero.
+                    if (!configuredPixels && !canvas.width && !canvas.height) return;
                     if (JSON.parse(preview.render_status()).backend === 'WebGPU') {
                         canvas.getContext('webgpu').unconfigure();
                     }
@@ -2288,12 +2616,19 @@ Visual(
                 renderDirty = true;
                 preview.resize(pixels, pixels);
                 if (live && !stopped && !switching) restartLive();
+                if (!pixels) freezeClock();
             }
+        }
+        function backingSize(scale) {
+            const size = Math.max(0, Math.min(window.innerWidth - 16, 600));
+            const fixed = scale === 'hd' ? 1080 : scale === '1440' ? 1440 : 0;
+            const pixels = size ? (fixed || Math.round(size * Number(scale))) : 0;
+            return {size, pixels};
         }
         function resizeKeepingView() {
             const before = canvas.width;
             resizeCanvas();
-            if (preview && before && canvas.width && before !== canvas.width) {
+            if (preview && before && canvas.width && before !== canvas.width && !JSON.parse(preview.render_status()).followsFrame) {
                 const mid = canvas.width / 2;
                 preview.zoom_at(canvas.width / before, mid, mid);
             }
@@ -2302,6 +2637,7 @@ Visual(
         window.addEventListener('resize', resizeKeepingView);
 
         function stepScene(offset) {
+            if (view !== 'editor') return;
             const count = fileSelect.options.length;
             if (!count) return;
             fileSelect.selectedIndex = (fileSelect.selectedIndex + count + offset) % count;
@@ -2309,9 +2645,17 @@ Visual(
         }
         document.getElementById('previous').addEventListener('click', () => stepScene(-1));
         document.getElementById('next').addEventListener('click', () => stepScene(1));
-        document.getElementById('quick-zoom').addEventListener('click', () => selectEntry('gallery:mandelbrot'));
+        document.getElementById('quick-zoom').addEventListener('click', () => {
+            if (view !== 'editor') return;
+            if (librarySelect.value !== 'gallery') {
+                librarySelect.value = 'gallery';
+                listFiles();
+            }
+            void selectEntry('gallery:mandelbrot');
+        });
         const editor = document.getElementById('editor-pane');
         document.getElementById('open-editor').addEventListener('click', () => {
+            if (view !== 'editor') return;
             editor.open = true;
             showSource();
             editor.scrollIntoView({block: 'start'});
@@ -2321,10 +2665,349 @@ Visual(
             if (editor.open) showSource();
         });
         document.getElementById('back').addEventListener('click', () => {
+            if (view !== 'editor') return;
             editor.open = false;
             window.scrollTo(0, 0);
             fileSelect.focus({preventScroll: true});
         });
+
+        // Only a confirmed visit changes the controls, clock or pending work.
+        function showDelivery(state) {
+            const last = state.last;
+            const issue = state.issue;
+            const fresh = last && issue && !state.stale && !state.lost && !state.error &&
+                last.ticket === state.ticket && last.ticket === state.issuedTicket &&
+                last.issue.device === issue.device && last.issue.request === issue.request &&
+                last.inputRevision === state.inputRevision && last.scene === state.scene &&
+                last.time === state.time && ['verified', 'unmeasured', 'unmeasured · no Shader work'].includes(state.stage);
+            pictureState.classList.toggle('stale', !fresh);
+            pictureState.textContent = fresh
+                ? `Current · ${issue.device}/${issue.request} · ticket ${last.ticket} · ${last.time}s`
+                : 'Picture pending or previous';
+        }
+
+        function freezeClock() {
+            if (!isPaused && playStartTime !== null) {
+                pausedTime = Math.max(0, performance.now() - playStartTime) / 1000 * timeRate;
+            }
+            playStartTime = null;
+        }
+
+        function readReply(raw, operation, target) {
+            const reply = JSON.parse(raw);
+            const accepted = reply.outcome === 'accepted';
+            const next = accepted && target !== view;
+            if (reply.operation !== operation || (!accepted && reply.outcome !== 'refused') ||
+                reply.mode !== (accepted ? target : view) || reply.visit !== visit + Number(next)) {
+                throw Error('Unexpected reply for ' + operation);
+            }
+            displayReport(modeReport, reply.report);
+            return reply;
+        }
+
+        function showView() {
+            const editing = view === 'editor';
+            for (const [id, active] of [['libraries', editing], ['editor-controls', editing],
+                ['fields-panel', editing], ['open-editor', editing],
+                ['lab-pane', view === 'lab'], ['mission-pane', view === 'mission']]) {
+                const element = control(id);
+                element.hidden = element.disabled = !active;
+            }
+            editor.hidden = selectionReport.hidden = !editing;
+            control('interpreter-settings').hidden = !editing;
+            control('secondary-reader').hidden = editing;
+            mode.options[0].disabled = !editing;
+        }
+
+        function endGestures() {
+            touching = isDragging = pressing = false;
+            lastPinchDist = 0;
+            canvas.style.cursor = 'grab';
+            if (pointer !== null && slotRange.hasPointerCapture(pointer)) slotRange.releasePointerCapture(pointer);
+            pointer = null;
+        }
+
+        document.addEventListener('focusin', event => {
+            if (view === 'editor' && event.target !== pageMode) editorFocus = event.target;
+        });
+
+        function enterMode() {
+            const target = pageMode.value;
+            if (!preview || pageMode.disabled) return;
+            try {
+                const request = [visit, target];
+                if (target === 'editor') {
+                    const {pixels} = backingSize(parked?.resolution ?? resolution.value);
+                    request.push(pixels, pixels);
+                }
+                const raw = preview.enter_mode(JSON.stringify(request));
+                const reply = readReply(raw, target, target);
+                if (reply.visit === visit) return;
+                endGestures();
+                freezeClock();
+                let manual = null;
+                if (view === 'editor') {
+                    replacing = sceneChange = null;
+                    switching = false;
+                    viewport.removeAttribute('aria-busy');
+                    live.cancel();
+                    if (pendingRead) problem('Load interrupted — choose ' + pendingRead + ' again.');
+                    beginIntent();
+                    parked = {
+                        isPaused, pausedTime, timeRate, resolution: resolution.value, previousSettings,
+                        manualSettings, supersededTime, pausedFailure, fieldAnimations, flashWarning,
+                        mode:mode.value, committedSlots, committedKiB, stopped, resumeOnPlay,
+                        problem: pageProblem.textContent, rankingOpen: rankingPanel.open,
+                    };
+                    manual = previousSettings;
+                } else if (view === 'lab') {
+                    labSlot.onchange = null;
+                    for (const id of ['lab-drop','lab-replace','lab-create']) control(id).onclick = null;
+                    labSlot.replaceChildren();
+                    labVisual.replaceChildren();
+                    labSource.replaceChildren();
+                } else {
+                    missionVisual.replaceChildren();
+                }
+
+                visit = reply.visit;
+                view = reply.mode;
+                committedSlots = committedKiB = undefined;
+                labIntent++;
+                // One frame belongs to this visit. Only a confirmed departure consumes it.
+                singleFrame = false;
+                renderDirty = true;
+                nextStatus = 0;
+                ranked = displayedRanks = null;
+                rankingText.textContent = '';
+                catalogue.replaceChildren();
+                showView();
+                if (view === 'editor') {
+                    ({isPaused, pausedTime, timeRate, previousSettings, manualSettings, supersededTime,
+                        pausedFailure, fieldAnimations, committedSlots, committedKiB, resumeOnPlay} = parked);
+                    mode.value = parked.mode;
+                    sourceKiB.value = String(committedKiB);
+                    slotRange.value = String(committedSlots);
+                    showProposal();
+                    setStopped(parked.stopped);
+                    resolution.value = parked.resolution;
+                    rankingPanel.open = parked.rankingOpen;
+                    setFlashWarning(parked.flashWarning);
+                    problem(parked.problem);
+                    parked = null;
+                } else {
+                    pausedTime = 0;
+                    supersededTime = pausedFailure = previousSettings = null;
+                    fieldAnimations = [];
+                    setFlashWarning(null);
+                    problem('');
+                    resumeOnPlay = false;
+                    if (manual) resolution.value = manual.resolution;
+                    if (view === 'lab') listSources();
+                }
+                timeSlider.value = pausedTime;
+                timeDisplay.textContent = pausedTime.toFixed(2) + 's';
+                btnPause.textContent = isPaused ? '▶' : '⏸';
+                btnPause.setAttribute('aria-label',isPaused ? 'Play' : 'Pause');
+                rateSelect.value = String(timeRate);
+                resizeCanvas();
+                if (view === 'editor') {
+                    if (unoffered !== null) submitText();
+                    if (!stopped) restartLive();
+                    editorFocus?.focus({preventScroll:true});
+                } else showCatalogue(reply);
+                const state = JSON.parse(preview.render_status());
+                comparison.textContent = summary(state);
+                measurements.textContent = metrics(state);
+                showDelivery(state);
+            } catch (error) {
+                modeReport.textContent = 'Cannot change view — ' + error;
+            } finally {
+                pageMode.value = view;
+            }
+        }
+        pageMode.addEventListener('change', enterMode);
+
+        function command(operation, ...args) {
+            if (view === 'editor') return;
+            try {
+                const raw = preview.mode_command(JSON.stringify([visit, operation, ...args]));
+                const reply = readReply(raw, operation, view);
+                if (reply.changed) {
+                    renderDirty = true;
+                    nextStatus = 0;
+                    showDelivery(JSON.parse(preview.render_status()));
+                }
+                showCatalogue(reply);
+            } catch (error) {
+                modeReport.textContent = 'Cannot complete ' + operation + ' — ' + error;
+            }
+        }
+
+        function table(name, caption, headings, rows) {
+            const wrap = document.createElement('div');
+            wrap.className = 'table-wrap';
+            wrap.tabIndex = 0;
+            const grid = document.createElement('table');
+            grid.id = name;
+            grid.createCaption().textContent = caption;
+            const head = grid.createTHead().insertRow();
+            for (const title of headings) {
+                const th = document.createElement('th');
+                th.scope = 'col';
+                th.textContent = title;
+                head.append(th);
+            }
+            const body = grid.createTBody();
+            for (const values of rows) {
+                const row = body.insertRow();
+                for (const value of values) row.insertCell().append(value ?? 'Unavailable');
+            }
+            wrap.append(grid);
+            catalogue.append(wrap);
+        }
+
+        function diagnostics(label, report) {
+            if (!report || (report.total === '0' && !report.problem)) return;
+            const panel = document.createElement('div');
+            panel.className = 'diagnostics';
+            displayReport(panel, report);
+            panel.prepend(label);
+            catalogue.append(panel);
+        }
+
+        const missionVisual = control('mission-visual');
+        missionVisual.addEventListener('change', () => {
+            if (view === 'mission') command('show', missionVisual.value);
+        });
+        function showMission(data) {
+            const visuals = data.groups.find(group => group.kind === 'Visual');
+            missionVisual.replaceChildren(new Option('Choose a visual', ''));
+            missionVisual.options[0].disabled = true;
+            for (const id of visuals.ids) missionVisual.add(new Option(id, id));
+            missionVisual.value = data.shown ?? '';
+            diagnostics('Mission warnings', data.warnings);
+            table('classes', 'Authored content', ['Class', 'IDs'],
+                data.groups.map(g => [g.kind, g.ids.join('\n') || 'None']));
+            for (const [index, m] of data.missions.entries()) {
+                const suffix = index ? '-' + index : '';
+                const heading = document.createElement('h3');
+                heading.textContent = [m.id, m.map, m.wave].join(' · ');
+                catalogue.append(heading);
+                table('paths' + suffix, 'Paths', ['Ordinal', 'Name', 'Length'],
+                    m.paths.map(p => [p.ordinal, p.name, p.length]));
+                table('selectors' + suffix, 'Path selectors', ['Slot', 'Written selector', 'Path'],
+                    m.selectors.map(s => [s.slot, s.name !== null ? 'Name ' + s.name :
+                        s.index !== null ? 'Index ' + s.index : 'None', s.path]));
+                table('spawns' + suffix, 'Spawn groups', ['Round', 'Offset (s)', 'Enemy', 'Slot', 'Path', 'Group size'],
+                    m.rounds.flatMap(r => r.spawns.map(s => [r.round, s.offset, s.enemy, s.slot, s.path, s.group])));
+                table('towers' + suffix, 'Placed towers', ['Tower', 'Position'], m.towers.map(t =>
+                    [t.id, t.grid ? 'Grid ' + t.grid.join(', ') : 'Pylons ' + t.pylons.map(p => p.join(', ')).join(' and ')]));
+                table('stationary' + suffix, 'Stationary enemies', ['Enemy', 'World position', 'Round'],
+                    m.stationary.map(e => [e.id, e.world.join(', '), e.round ?? 'None']));
+            }
+        }
+
+        const labSource = control('lab-source');
+        const labSlot = control('lab-slot');
+        const labVisual = control('lab-visual');
+        function listSources() {
+            labSource.replaceChildren(new Option('Crossing mission', 'mission'));
+            for (const [prefix, title] of [['gallery:', 'Gallery'], ['scenario:', 'Original scenarios']]) {
+                const group = document.createElement('optgroup');
+                group.label = title;
+                for (const [key, entry] of entries) {
+                    if (key.startsWith(prefix)) group.append(new Option(entry.title, key));
+                }
+                labSource.append(group);
+            }
+        }
+        labSource.addEventListener('change', () => { labIntent++; });
+        control('lab-add').addEventListener('click', async () => {
+            if (view !== 'lab') return;
+            const intent = ++labIntent;
+            const owner = visit;
+            const key = labSource.value;
+            const eligible = () => owner === visit && intent === labIntent && key === labSource.value;
+            if (key === 'mission') return command('add_mission');
+            const entry = entries.get(key);
+            if (!entry) return;
+            try {
+                if (entry.text === null) await readSource(entry);
+                if (!eligible()) return;
+                const text = entry.text;
+                const c = entry.camera;
+                command('add_scene', text, entry.mod, entry.path, c ? [...c.center, c.width, c.height] : null);
+            } catch (error) {
+                if (eligible()) modeReport.textContent = 'Cannot add ' + entry.path + ' — ' + error;
+            }
+        });
+
+        function showLab(data, added) {
+            const selected = labSlot.value;
+            labSlot.replaceChildren();
+            for (const slot of data.slots) {
+                const label = `#${slot.slot} · generation ${slot.generation} · ${slot.label}`;
+                labSlot.add(new Option(label, String(slot.slot)));
+                diagnostics(label + ' warnings', slot.warnings);
+            }
+            if (added) labSlot.selectedIndex = data.slots.length - 1;
+            else if (selected) labSlot.value = selected;
+            labSlot.disabled = !data.slots.length;
+            labSlot.onchange = () => {
+                const slot = data.slots[labSlot.selectedIndex];
+                const last = labVisual.value;
+                labVisual.replaceChildren();
+                for (const id of slot?.ids ?? []) labVisual.add(new Option(id, id));
+                if (slot?.ids.includes(last)) labVisual.value = last;
+                labVisual.disabled = control('lab-create').disabled = !slot?.ids.length;
+                control('lab-drop').disabled = !slot?.held;
+                control('lab-replace').disabled = !slot;
+                control('lab-drop').onclick = () => command('drop', slot.slot, slot.generation);
+                control('lab-replace').onclick = () => command('replace', slot.slot, slot.generation);
+                control('lab-create').onclick = () => command('spawn', slot.slot, slot.generation, labVisual.value);
+            };
+            labSlot.onchange();
+            table('slots', 'Catalogues', ['Slot', 'Generation', 'Source', 'Status', 'Visual IDs'],
+                data.slots.map(s => [s.slot, s.generation, s.label, s.held ? 'Held' : 'Dropped', s.ids.join('\n') || 'None']));
+            table('instances', 'Instance history', ['Instance', 'Slot', 'Generation', 'Visual', 'Place', 'Instance state', 'Cohort', 'Action'],
+                data.instances.map(i => {
+                    const remove = document.createElement('button');
+                    remove.textContent = 'Remove';
+                    remove.setAttribute('aria-label', 'Remove instance ' + i.instance);
+                    remove.onclick = () => command('remove', i.instance);
+                    return [i.instance, i.slot, i.generation, i.id, i.place, i.live ? 'Live' : 'Released',
+                        i.alive ? 'Alive' : 'Freed', i.live ? remove : '—'];
+                }));
+            const note = document.createElement('p');
+            note.className = 'tip';
+            note.textContent = 'A released instance can share its cohort with another owner. Freed refers to the cohort, not to the pixels on screen.';
+            catalogue.append(note);
+        }
+
+        function showCatalogue(reply) {
+            catalogue.replaceChildren();
+            if (view === 'mission') showMission(reply.data);
+            if (view === 'lab') showLab(reply.data, reply.outcome === 'accepted' && reply.operation.startsWith('add_'));
+            if (reply.cost) {
+                const {elapsed_ms, shader_ms, trials} = reply.cost;
+                catalogue.append(`Catalogue build ${ms(elapsed_ms)} including ${trials} Shader trials (${ms(shader_ms)}).`);
+            }
+        }
+        control('lab-refresh').addEventListener('click', () => command('report'));
+
+        // Revoke a blocked paused link on the input turn, even if no
+        // animation callback is scheduled until after the worker replies.
+        function interruptPaused() {
+            live?.interruptPaused();
+        }
+        for (const event of ['mousedown', 'touchstart', 'wheel', 'dblclick']) {
+            viewport.addEventListener(event, interruptPaused, {capture:true, passive:true});
+        }
+        for (const element of [btnPause, timeSlider, rateSelect, textarea, modInput,
+                                control('btn-reset-cam'), control('fields-panel')]) {
+            for (const event of ['click','input','change']) element.addEventListener(event, interruptPaused, true);
+        }
 
         // ── Initialize line numbers and launch ──────────────────
 

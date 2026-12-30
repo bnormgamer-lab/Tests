@@ -2,7 +2,7 @@
     id: "demo:visual:level1",
     visual: [
         Visual(
-            instances: N(E("20+10*sin(self.time)"), max: 30),
+            instances: N(count: E("20+10*sin(self.time)"), max: 30),
             offset: (
                 E("cos(node.fraction * 6.283185) * 22.0"),
                 E("sin(node.fraction * 6.283185) * 22.0"),
@@ -27,7 +27,7 @@ Visual(
     id: "demo:visual:level2",
     visual: [
         Visual(
-            instances: N(E("20+10*sin(self.time)"), max: 30),
+            instances: N(count: E("20+10*sin(self.time)"), max: 30),
             depth_offset: E("sin(node.fraction * 6.283185) * 22.0"),
             offset: (
                 E("cos(node.fraction * 6.283185) * 22.0"),
@@ -44,7 +44,7 @@ Visual(
     id: "demo:visual:a_instance_spiral",
     visual: [
         Visual(
-            instances: N(E("20+10*sin(self.time)"), max: 30),
+            instances: N(count: E("20+10*sin(self.time)"), max: 30),
             offset: (
                 E("cos(node.fraction * 6.283185) * 100.0"),
                 E("sin(node.fraction * 6.283185) * 100.0"),
