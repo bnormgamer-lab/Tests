@@ -1,5 +1,5 @@
 // Trusted, ordered mission sources. The address bar selects only a key.
-import { defineMissions } from './mission_plan.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { defineMissions } from './mission_plan.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
 
 export const { choices, missions } = defineMissions([
     {

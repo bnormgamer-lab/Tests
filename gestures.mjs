@@ -86,6 +86,8 @@ export function gestures(element, options, signal) {
         if (!press) steer();
     }
 
+    // Two fingers make no tap, also when one stands on a control beside the drawing.
+    window.addEventListener('pointerdown',() => { if (press) letGo(); },{capture:true,signal});
     element.addEventListener('pointerdown', e => {
         if (e.button !== 0) return;
         // The last release of this mouse went missing.
@@ -94,9 +96,10 @@ export function gestures(element, options, signal) {
         if (!enabled() || fingers.size === 2) return;
         element.setPointerCapture(e.pointerId);
         fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-        if (contacts.size > 1) letGo();
+        const alone = contacts.size === 1 && e.isPrimary;
+        if (!alone) letGo();
         grip();
-        if (contacts.size === 1) {
+        if (alone) {
             press = {x:e.clientX,y:e.clientY,event:e};
             pressed(e);
         }
@@ -121,6 +124,10 @@ export function gestures(element, options, signal) {
         press = undefined;
         const second = tapped && spot.time-tapped.time <= quick.time && distance(spot,tapped) <= quick.distance;
         tapped = second ? undefined : spot;
+        // End typing, as the click would that touchend refuses below. Focus on
+        // the drawing itself would show the keyboard's ring around it.
+        const focus = document.activeElement;
+        if (e.pointerType !== 'mouse' && focus !== element) focus?.blur();
         tap(event,second ? 2 : 1);
     },{signal});
     for (const name of ['pointercancel','lostpointercapture']) element.addEventListener(name, e => {
@@ -172,8 +179,16 @@ export function gestures(element, options, signal) {
     // click after the tap would press it.
     element.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); },{passive:false,signal});
 
-    // Otherwise a phone scrolls or zooms the page and cancels the gesture.
-    element.style.touchAction = 'none';
+    // A finger that can move nothing here scrolls the page, as the wheel does.
+    // The browser then cancels its pointer. Refuse that for any other gesture.
+    function scrolls(touches) {
+        if (!enabled()) return true;
+        const page = document.scrollingElement, camera = options.camera();
+        return touches.length === 1 && [1,-1].every(way => same(camera.pan(way,way).pose,camera.pose)) &&
+            page.scrollHeight > page.clientHeight && getComputedStyle(page).overflowY !== 'hidden';
+    }
+    element.addEventListener('touchstart', e => { if (e.cancelable && !scrolls(e.touches)) e.preventDefault(); },{passive:false,signal});
+    element.style.touchAction = 'pan-y';
     signal?.addEventListener('abort',() => {
         leave();
         element.style.touchAction = '';

@@ -6,6 +6,19 @@
     <meta name="theme-color" content="#101719">
     <title>Plan a battle · Towers</title>
     <link rel="icon" href="data:,">
+    <!-- Ask for the scripts and the engine at once. Each would otherwise wait for the one before. -->
+    <link rel='modulepreload' href='./mission_setup.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./mission_plans.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./mission_plan.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./mission_view.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./mission_board.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
+    <link rel='modulepreload' href='./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0'>
+    <link rel='modulepreload' href='./renderer.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./full_screen.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./gestures.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./ron_editor.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
     <style>
         :root {
             color-scheme: dark;
@@ -52,10 +65,10 @@
         /* web/visual_demo.html and web/mission.html have the same header. */
         header, header :is(b, nav, a) { display: flex; align-items: center; }
         header {
-            height: 48px; border-bottom: 1px solid #2f3b41; font: 600 15px/1 system-ui, sans-serif;
+            height: 48px; border-bottom: 1px solid #2f3b41; color: #f4f5f1; font: 600 15px/1 system-ui, sans-serif;
             padding: 0 max(min(24px, 3vw), env(safe-area-inset-right)) 0 max(min(24px, 3vw), env(safe-area-inset-left));
         }
-        header b { gap: 8px; margin-right: 10px; font-size: 18px; letter-spacing: -.5px; color: #f4f5f1; }
+        header b { gap: 8px; margin-right: 10px; font-size: 18px; font-weight: 700; letter-spacing: -.5px; }
         .mark { width: 28px; height: 28px; color: #a6efd6; }
         header a {
             height: 48px; padding: 3px 13px 0; border-bottom: 3px solid transparent;
@@ -196,8 +209,8 @@
         #seek::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--text);
             box-shadow: 0 1px 5px #0009; }
 
-        /* On a wide window the towers stand beside the picture and the battle's controls below it. */
-        @media (min-width: 861px) {
+        /* On a wide window, or a phone held sideways, the towers stand beside the picture and the battle's controls below it. */
+        @media (min-width: 861px), (min-width: 640px) and (max-height: 460px) {
             #theatre:not(.full) { grid-area: board / 1 / source / -1; display: grid; grid-template: subgrid / subgrid; }
             #theatre:not(.full) > * { grid-area: board / 1 / under / 2; }
             #theatre:not(.full) #dock { grid-area: board / 2 / middle; padding-top: 0; }
@@ -245,7 +258,7 @@
             --accent: var(--mint); --error: var(--bad); --warning: var(--warm); --mono: ui-monospace, Menlo, Consolas, monospace; }
         #report div div { margin: 6px 0; font-size: 13px; color: var(--warm); overflow-wrap: anywhere; }
 
-        @media (max-width: 860px) {
+        @media (max-width: 639.98px), (max-width: 860.98px) and (min-height: 460.02px) {
             main { width: calc(100% - 24px); max-width: 640px; }
             main { grid-template: none / minmax(0, 1fr); gap: 12px; padding-top: 12px; }
             main > .intro, main > #source { grid-area: auto; }
@@ -258,6 +271,16 @@
             #transport { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 0 4px; }
             #transport #seek { grid-column: 1 / -1; grid-row: 1; width: 100%; }
             #transport #time { justify-self: center; }
+        }
+        @media (min-width: 640px) and (max-height: 460px) {
+            /* The picture and what stands below it fill the screen once the header has scrolled away. */
+            main { width: calc(100% - 24px); gap: 10px 16px; padding-top: 10px;
+                grid-template-columns: min(100% - 316px, 125svh - 150px) minmax(300px, 1fr); }
+            .intro { align-items: start; }
+            .intro > div { display: flex; flex: 1; align-items: center; gap: 12px; }
+            .picker { flex: 0 0 auto; }
+            #goal { margin: 0; font-size: 13px; line-height: 1.35; }
+            #theatre:not(.full)[data-mode=battle] #dock { grid-area: under / 1 / source / -1; }
         }
         @media (max-height: 460px) and (orientation: landscape) {
             .full #status { display: none; }
@@ -403,7 +426,7 @@
     <script type="module">
         const selections = new URL(location.href).searchParams.getAll('plan');
         try {
-            const { mount } = await import('./mission_setup.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838');
+            const { mount } = await import('./mission_setup.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03');
             mount(selections);
         } catch (error) {
             const veil = document.querySelector('#veil');

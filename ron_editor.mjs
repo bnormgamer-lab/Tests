@@ -99,9 +99,9 @@ export function messageRows(report, follow) {
 
 // Build the editor in the element `root`. Buttons already in it join the editor's own. Only compile is needed.
 //   compile()   for Compile and Ctrl+Enter
-//   files       [{path, text}]. More than one gets a menu. A message belongs to the file whose path is its place.
-//               A file without a path takes every message.
-//   changed()   after the person changes a text
+//   files       [{path, text}], or [] until they arrive. More than one gets a menu. A message belongs to the file
+//               whose path is its place. A file without a path takes every message.
+//   changed()   after the person changes a text. The messages have gone by then, because their lines may have moved.
 //   active()    whether keys and buttons act now. Ctrl+S or Command+S saves from anywhere on the page.
 //   open()      before a click on a message moves to its line, to bring the text into view
 //   load(file)  use a chosen local file. By default its text replaces the open file's.
@@ -191,12 +191,13 @@ export function createRonEditor(root, options) {
         updateLineNumbers(file.errorLine);
     }
 
-    // Replace every file. The open one stays open if its path is still there.
+    // Replace every file and take the old messages away. The open file stays open if its path is still there.
     function setFiles(next) {
         files = next.map(({path, text}) => ({path, text, errorLine: null}));
         menu.replaceChildren(...files.map(file => new Option(file.path)));
         menu.hidden = files.length < 2;
-        show(files.find(file => file.path === shown?.path) ?? files[0]);
+        messages.replaceChildren();
+        show(files.find(file => file.path === shown?.path) ?? files[0] ?? {text: ''});
     }
 
     const fileOf = d => files.find(file => !file.path || file.path === d.place);
@@ -215,7 +216,8 @@ export function createRonEditor(root, options) {
     }
 
     function edited() {
-        shown.errorLine = null;
+        for (const file of files) file.errorLine = null;
+        messages.replaceChildren();
         updateLineNumbers();
         changed();
     }
@@ -288,7 +290,7 @@ export function createRonEditor(root, options) {
     setFiles(options.files ?? [{text: ''}]);
 
     return {
-        // `updateLineNumbers()` takes the red mark off the open text.
+        // Call `updateLineNumbers()` after setting textarea.value. It also takes the red mark off the open text.
         textarea, messages, setFiles, report, updateLineNumbers,
         // Every file with its present text.
         files() {

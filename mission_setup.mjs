@@ -2,14 +2,14 @@
 // battle has a clock, and the player can draw any moment of it, so pause,
 // speed, the time slider and restart only change the moment the page asks
 // for. Planning, playing, editing and full screen all share that display.
-import { choices, missions } from './mission_plans.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-import { loadPlan } from './mission_plan.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-import { createFullScreen, watchPixels } from './full_screen.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-import { gestures } from './gestures.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-import { createRonEditor, messageRows } from './ron_editor.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { choices, missions } from './mission_plans.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+import { loadPlan } from './mission_plan.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+import { createFullScreen, watchPixels } from './full_screen.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+import { gestures } from './gestures.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+import { createRonEditor, messageRows } from './ron_editor.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
 
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const query = new URLSearchParams(location.search);
@@ -162,7 +162,9 @@ export function mount(selections) {
     function fail(error) {
         close();
         setMode('failed');
-        veil('The mission stopped',String(error?.message ?? error),true);
+        const reason = String(error?.message ?? error);
+        veil('The mission stopped',error?.name==='RendererStartupError' ?
+            'This browser gave the page no graphics. Close other tabs or try another browser. (' + reason + ')' : reason,true);
     }
 
     // ── The display ─────────────────────────────────────────────────
@@ -244,20 +246,24 @@ export function mount(selections) {
     }
 
     async function begin() {
-        const mine = session;
+        let mine = session;
         try {
             const source = plan ?? await fetchPlan();
             api = await loadRuntime();
             if (mine !== session) return;
-            if (!await open()) return;
+            const opening = open();
+            mine = session;   // It counts as a new session from the first step.
+            if (!await opening) return;
             const report = offer(source,accepted ?? source.compose([]),true);
             if (!report.accepted) throw refused(report);
             diagnostics(report.rows);
             describe();
-            if (mode !== 'battle') setMode('plan');
+            // A battle carries on where its last display stopped.
+            if (mode === 'battle') rehearse();
+            else setMode('plan');
             showPlan();
         } catch (error) {
-            if (mine === session || stage) fail(error);
+            if (mine === session) fail(error);
         }
     }
 

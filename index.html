@@ -6,6 +6,14 @@
     <meta name="theme-color" content="#101719">
     <title>Towers · Shader gallery</title>
     <link rel="icon" href="data:,">
+    <!-- Ask for the scripts and the engine at once. Each would otherwise wait for the one before. -->
+    <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
+    <link rel='modulepreload' href='./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0'>
+    <link rel='modulepreload' href='./renderer.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./full_screen.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./gestures.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./ron_editor.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
     <style>
         :root {
             color-scheme: dark;
@@ -41,10 +49,10 @@
         /* web/visual_demo.html and web/mission.html have the same header. */
         header, header :is(b, nav, a) { display: flex; align-items: center; }
         header {
-            height: 48px; border-bottom: 1px solid #2f3b41; font: 600 15px/1 system-ui, sans-serif;
+            height: 48px; border-bottom: 1px solid #2f3b41; color: #f4f5f1; font: 600 15px/1 system-ui, sans-serif;
             padding: 0 max(min(24px, 3vw), env(safe-area-inset-right)) 0 max(min(24px, 3vw), env(safe-area-inset-left));
         }
-        header b { gap: 8px; margin-right: 10px; font-size: 18px; letter-spacing: -.5px; color: #f4f5f1; }
+        header b { gap: 8px; margin-right: 10px; font-size: 18px; font-weight: 700; letter-spacing: -.5px; }
         .mark { width: 28px; height: 28px; color: #a6efd6; }
         header a {
             height: 48px; padding: 3px 13px 0; border-bottom: 3px solid transparent;
@@ -262,9 +270,9 @@
         @media (orientation: landscape) and (max-height: 540px) {
             :root { --gap: 8px; --pad: 14px; }
             main { padding-top: 8px; }
-            .viewport { max-width: max(120px, calc(100svh - 174px)); margin-inline: auto; }
+            .viewport { max-width: max(120px, calc(100svh - 166px)); margin-inline: auto; }
             .time-controls, .view-tools { gap: 6px; }
-            .stage:has(#flash-warning:not(:empty)) .viewport { max-width: max(96px, calc(100svh - 215px)); }
+            .stage:has(#flash-warning:not(:empty)) .viewport { max-width: max(96px, calc(100svh - 207px)); }
             #flash-warning { margin-top: 5px; padding: 5px 8px; }
             #file-select { font-size: 16px; }
         }
@@ -282,7 +290,9 @@
         #mode-report, .diagnostics { color: #ffd29a; overflow-wrap: anywhere; margin-block: 12px; }
         #picture-state { padding-inline: 4px; font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
         #picture-state.stale { color: #ffd29a; }
-        #lab-pane .controls { margin: 8px 0 0; }
+        /* The full screen button stands beside the lab's title. The rows below use its width too. */
+        .stage-tools:has(#lab-pane:enabled) { align-items: start; gap: 8px; }
+        #lab-pane > :is(.controls, .tip) { margin: 8px calc(-8px - var(--tap)) 0 0; }
         #lab-title { outline: 0; }
         #page-mode {
             display: flex; margin: var(--gap) auto 0; border-color: transparent; background-color: transparent;
@@ -301,7 +311,7 @@
         .actions { flex-wrap: wrap; }
         #libraries { flex-wrap: wrap; }
         #library-select { max-width: 35%; }
-        #file-select { min-width: min(185px,100%); }
+        #file-select { min-width: min(130px,100%); }
         #list-errors { color: #ffd29a; overflow-wrap: anywhere; }
         @media (max-width: 480px) {
             /* The row above the scene menu also spans the full screen button. */
@@ -310,6 +320,7 @@
                 flex: 1 0 var(--row); max-width: var(--row); margin-right: calc(-8px - var(--tap));
             }
             #file-select { min-width: 0; }
+            #lab-pane .picker { flex-basis: 100%; }
         }
 
         /* Full screen. The picture is everything. The controls float over it
@@ -675,10 +686,19 @@
         <button id="page-mode" disabled>Catalogue lab</button>
     </main>
 
+    <script>
+        // A module that fails to load stops the page's own script before it can say so.
+        addEventListener('error', event => {
+            if (event.target?.localName !== 'script') return;
+            document.getElementById('page-problem').textContent =
+                'Part of this page did not load. Check the connection, then reload the page.';
+            document.getElementById('display-info').textContent = 'Not started';
+        }, true);
+    </script>
     <script type="module">
-        import { createFullScreen, watchPixels } from './full_screen.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-        import { gestures } from './gestures.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
-        import { createRonEditor, messageRows } from './ron_editor.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+        import { createFullScreen, watchPixels } from './full_screen.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+        import { gestures } from './gestures.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+        import { createRonEditor, messageRows } from './ron_editor.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
 
         // ── Application state ───────────────────────────────────────
 
@@ -814,7 +834,6 @@ Visual(
             beginIntent();
             if (entryIntent) entryIntent.requestedId = null;
             if (entryIntent) entryIntent.library = false;
-            warningsEl.replaceChildren();
             scheduleOffer();
         }
 
@@ -850,7 +869,7 @@ Visual(
 
         function showSource() {
             if (pendingEditor !== null) {
-                ronEditor.setFiles([{text: pendingEditor}]);
+                textarea.value = pendingEditor;
                 pendingEditor = null;
             }
             ronEditor.updateLineNumbers();
@@ -1535,7 +1554,7 @@ Visual(
                 // Wasm download or shader pack is needed by the worker.
                 let api;
                 [api, {createLiveRenderer}, renderer, binary] = await Promise.all([
-                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838'),
+                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'),
                     fetch(wasmURL).then(response => {
                         if (!response.ok) throw Error('Wasm HTTP ' + response.status);
                         return response.headers.get('Content-Type')?.startsWith('application/wasm')
