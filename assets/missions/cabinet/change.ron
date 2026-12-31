@@ -1,9 +1,9 @@
 // @towers-plan ["cabinet:mission:change","73","2761","20","Guard the till. Stop 23 HP pangolins on the winding rail and 4 HP keys on both slides.",[["fork","Zapper","cabinet:tower:fork","cabinet:tower:plan_fork","10","Hit the farthest traveled for 4, or 8 on a repeat. Every 1.2s. Range 3.2."],["magnet","Zapper","cabinet:tower:magnet","cabinet:tower:plan_magnet","8","Hit the lowest HP for 4 every 1.4s. Range 2.7."],["catch","Zapper","cabinet:tower:catch","cabinet:tower:plan_catch","6","Snap at the closest for 2 every 0.4s. Range 1.85."]]]
 [
-    Visual(id: "cabinet:visual:pangolin", mutable_fields: {prior: MutableField(initial: 1, update: E("mix(prior,self.hp_fraction,clamp(10.631*node.dt))")), fore: MutableField(initial: E("cos(self.movement_direction)"), update: E("mix(fore,cos(self.movement_direction),clamp(11.4*node.dt))")), near: MutableField(initial: E("sin(self.movement_direction)"), update: E("mix(near,sin(self.movement_direction),clamp(11.4*node.dt))")), roll: MutableField(initial: 0, update: E("roll+self.current_speed*node.dt*1.557"))}, visual: [
-        Visual(fields: {prior: 1, fore: 0, near: 0, roll: 0}, bind: [P(body: [
+    Visual(id: "cabinet:visual:pangolin", fields: {fore: E("cos(self.movement_direction)"), near: E("sin(self.movement_direction)"), roll: E("1.557*self.entity_time*self.current_speed/self.speed_multiplier")}, visual: [
+        Visual(fields: {fore: 0, near: 0, roll: 0}, bind: [P(body: [
             Let("turn", E("roll+0.49*self.entity_id")),
-            Let("shock", E("clamp(6.923*(prior-self.hp_fraction))")),
+            Let("shock", E("select('//hit_at'>0,smoothstep(0.28,0,self.time-'//hit_at'),0)")),
             Let("wobble", E("cos(turn*2.0-0.24)")),
             Let("wv", E("sin(turn*2.0+0.58)")),
             Let("press", E("0.148+0.746*shock+0.158*wobble")),
@@ -297,7 +297,6 @@
             Ellipse(rx: 0.03, ry: 0.027, fill: Color(r: 1.0, g: 1.0, b: 0.83077, a: 1), offset: (E("px+0.029*right"), E("py-0.046"))),
             Beam(start: (E("px-0.127*right"), E("py-0.19")), end: (E("px+0.066*right"), E("py-0.127")), width: 0.047, color: Color(r: 1.0, g: 0.822786, b: 0.381326, a: 1)),
             RoundedRect(width: 0.959, height: 0.124, radius: 0.043, fill: Color(r: 0.005605, g: 0.004025, b: 0.01096, a: 1), offset: (0, 0.312)),
-            RoundedRect(width: E("prior*0.876"), height: 0.073, radius: 0.043, fill: Color(r: 0.846873, g: 0.0865, b: 0.030713, a: 1), offset: (E("0.438*(prior-1)"), 0.312)),
             RoundedRect(width: E("self.hp_fraction*0.876"), height: 0.073, radius: 0.043, fill: Color(r: 1.0, g: 0.822786, b: 0.270498, a: 1), offset: (E("0.438*(self.hp_fraction-1)"), 0.312)),
         ]),
     ]),
@@ -348,10 +347,10 @@
         Ellipse(rx: 0.031, ry: 0.024, fill: Color(r: 1.0, g: 0.904661, b: 0.456411, a: 1), offset: (E("0.31+0.301*spread"), E("-0.441+0.364*spread-0.157*arc")), opacity: E("fade")),
     ]),
 
-    Visual(id: "cabinet:visual:key", mutable_fields: {prior: MutableField(initial: 1, update: E("mix(prior,self.hp_fraction,clamp(10.631*node.dt))")), fore: MutableField(initial: E("cos(self.movement_direction)"), update: E("mix(fore,cos(self.movement_direction),clamp(11.4*node.dt))")), near: MutableField(initial: E("sin(self.movement_direction)"), update: E("mix(near,sin(self.movement_direction),clamp(11.4*node.dt))")), steps: MutableField(initial: 0, update: E("steps+node.dt*6.652*self.current_speed"))}, visual: [
-        Visual(fields: {prior: 1, fore: 0, near: 0, steps: 0}, bind: [P(body: [
+    Visual(id: "cabinet:visual:key", fields: {fore: E("cos(self.movement_direction)"), near: E("sin(self.movement_direction)"), steps: E("6.652*self.entity_time*self.current_speed/self.speed_multiplier")}, visual: [
+        Visual(fields: {fore: 0, near: 0, steps: 0}, bind: [P(body: [
             Let("phase", E("steps+1.167*self.entity_id")),
-            Let("shock", E("clamp((prior-self.hp_fraction)*2.291)")),
+            Let("shock", E("select('//hit_at'>0,smoothstep(0.28,0,self.time-'//hit_at'),0)")),
             Let("lift", E("abs(sin(phase))")),
             Let("h", E("0.431+0.078*lift-0.149*shock")),
             Let("pitch", E("0.164*cos(phase-0.57)+0.413*shock")),
@@ -410,7 +409,6 @@
                 ], r: "r", g: "g", b: "b", a: "a"), offset: (E("sx-0.124*fore"), E("sy-0.096*near+0.079")), rotation: E("pitch")),
             Beam(start: (E("sx-0.221*fore+0.127*near"), E("sy-0.159*near-0.081")), end: (E("sx-0.246*fore-0.064*near"), E("sy-0.186*near-0.061")), width: 0.042, color: Color(r: 1.0, g: 0.846873, b: 0.47932, a: 1)),
             RoundedRect(width: 0.651, height: 0.124, radius: 0.043, fill: Color(r: 0.005605, g: 0.004025, b: 0.01096, a: 1), offset: (0, 0.325)),
-            RoundedRect(width: E("prior*0.568"), height: 0.073, radius: 0.043, fill: Color(r: 0.846873, g: 0.0865, b: 0.030713, a: 1), offset: (E("0.284*(prior-1)"), 0.325)),
             RoundedRect(width: E("self.hp_fraction*0.568"), height: 0.073, radius: 0.043, fill: Color(r: 1.0, g: 0.822786, b: 0.270498, a: 1), offset: (E("0.284*(self.hp_fraction-1)"), 0.325)),
         ]),
     ]),
@@ -447,14 +445,22 @@
 
     Enemy(id: "cabinet:enemy:pangolin", display_name: "Pangolin", max_hp: 23, base_speed: 1.55,
         visual: "cabinet:visual:pangolin",
+        mutable_fields: {hit_at: MutableField(initial: 0)},
+        triggers: [Trigger(name: "hit_1", on: HpBelow(22.9), do: SetField("hit_at", E("self.time"))),
+            Trigger(name: "hit_2", on: HpBelow(15.5), do: SetField("hit_at", E("self.time"))),
+            Trigger(name: "hit_3", on: HpBelow(7.7), do: SetField("hit_at", E("self.time")))],
         events: [Event(on: Death, duration: 0.431, visual: "cabinet:visual:uncoil")]),
     Enemy(id: "cabinet:enemy:key", display_name: "Key", max_hp: 4, base_speed: 2.75,
         visual: "cabinet:visual:key",
+        mutable_fields: {hit_at: MutableField(initial: 0)},
+        triggers: [Trigger(name: "hit_1", on: HpBelow(3.9), do: SetField("hit_at", E("self.time")))],
         events: [Event(on: Death, duration: 0.32, visual: "cabinet:visual:shatter")]),
 
     Visual(id: "cabinet:visual:fork", bind: [P(body: [
-        Let("dx", E("self.target_distance*cos(self.target_angle)")),
-        Let("dy", E("0.75*(self.target_distance*sin(self.target_angle)+0.86)")),
+        // Swing from the last shot's target to the next one while charging.
+        Let("turn", E("clamp(self.enemies_in_range)*smoothstep(0,0.6,self.charge_progress)")),
+        Let("dx", E("mix('//mark_x',self.target_distance*cos(self.target_angle),turn)")),
+        Let("dy", E("0.75*(mix('//mark_y',self.target_distance*sin(self.target_angle),turn)+0.86)")),
         Let("q", E("min(abs(dx),abs(dy))/max(0.000001,max(abs(dx),abs(dy)))")),
         Let("q", E("q*(0.999866+q*q*(-0.3302995+q*q*(0.180141+q*q*(-0.085133+q*q*0.020835))))")),
         Let("q", E("select(abs(dx)<abs(dy),1.570796327-q,q)")),
@@ -466,12 +472,10 @@
         Let("kick", E("arc*smoothstep(0.007,0.045,age)")),
         Let("load", E("clamp(self.enemies_in_range-1)")),
         Let("paired", E("'//double'")),
-    ], out: ["aim", "draw", "age", "arc", "kick", "load", "paired"])],
-    mutable_fields: {
-        bearing: MutableField(initial: -1.916, update: E("bearing+(fract(0.5+(aim-bearing)/6.283185307)-0.5)*6.283185307*clamp((13+119*draw)*node.dt)*step(0.30,age)*clamp(self.enemies_in_range)")),
-        spring: MutableField(initial: 0, update: E("select(self.cooldown_progress>=1,max(draw,spring-3.47*node.dt),0)")),
-        glint: MutableField(initial: 0, update: E("mix(glint,max(draw,arc),clamp(12.68*node.dt))")),
-    }, visual: [
+        Let("bearing", E("aim")),
+        Let("spring", E("draw")),
+        Let("glint", E("max(draw,arc)")),
+    ], out: ["bearing", "spring", "glint", "aim", "draw", "age", "arc", "kick", "load", "paired"])], visual: [
         Visual(offset: TowerCenter, fields: {bearing: 0, glint: 0}, visual: [
             Ellipse(rx: 0.645, ry: 0.323, offset: (0.103, 0.082), rotation: 0.15, fill: Shader(body: [
                 Let("x", E("pixel.uv_x")),
@@ -603,8 +607,10 @@
     ]),
 
     Visual(id: "cabinet:visual:magnet", bind: [P(body: [
-        Let("dx", E("self.target_distance*cos(self.target_angle)")),
-        Let("dy", E("0.75*(self.target_distance*sin(self.target_angle)+0.68)")),
+        // Swing from the last shot's target to the next one while charging.
+        Let("turn", E("clamp(self.enemies_in_range)*smoothstep(0,0.6,self.charge_progress)")),
+        Let("dx", E("mix('//mark_x',self.target_distance*cos(self.target_angle),turn)")),
+        Let("dy", E("0.75*(mix('//mark_y',self.target_distance*sin(self.target_angle),turn)+0.68)")),
         Let("q", E("min(abs(dx),abs(dy))/max(0.000001,max(abs(dx),abs(dy)))")),
         Let("q", E("q*(0.999866+q*q*(-0.3302995+q*q*(0.180141+q*q*(-0.085133+q*q*0.020835))))")),
         Let("q", E("select(abs(dx)<abs(dy),1.570796327-q,q)")),
@@ -615,11 +621,9 @@
         Let("arc", E("smoothstep(0.311,0.019,age)")),
         Let("kick", E("arc*smoothstep(0.007,0.045,age)")),
         Let("load", E("clamp(self.enemies_in_range-1)")),
-    ], out: ["aim", "draw", "age", "arc", "kick", "load"])],
-    mutable_fields: {
-        bearing: MutableField(initial: -0.801, update: E("bearing+(fract(0.5+(aim-bearing)/6.283185307)-0.5)*6.283185307*clamp((13+119*draw)*node.dt)*step(0.35,age)*clamp(self.enemies_in_range)")),
-        spring: MutableField(initial: 0, update: E("select(self.cooldown_progress>=1,max(draw,spring-3.85*node.dt),0)")),
-    }, visual: [
+        Let("bearing", E("aim")),
+        Let("spring", E("draw")),
+    ], out: ["bearing", "spring", "aim", "draw", "age", "arc", "kick", "load"])], visual: [
         Visual(offset: TowerCenter, fields: {bearing: 0, draw: 0, spring: 0, arc: 0}, visual: [
             Ellipse(rx: 0.597, ry: 0.316, offset: (0.103, 0.082), rotation: 0.15, fill: Shader(body: [
                 Let("x", E("pixel.uv_x")),
@@ -751,8 +755,10 @@
     ]),
 
     Visual(id: "cabinet:visual:catch", bind: [P(body: [
-        Let("dx", E("self.target_distance*cos(self.target_angle)")),
-        Let("dy", E("0.75*(self.target_distance*sin(self.target_angle)+0.46)")),
+        // Swing from the last shot's target to the next one while charging.
+        Let("turn", E("clamp(self.enemies_in_range)*smoothstep(0,0.6,self.charge_progress)")),
+        Let("dx", E("mix('//mark_x',self.target_distance*cos(self.target_angle),turn)")),
+        Let("dy", E("0.75*(mix('//mark_y',self.target_distance*sin(self.target_angle),turn)+0.46)")),
         Let("q", E("min(abs(dx),abs(dy))/max(0.000001,max(abs(dx),abs(dy)))")),
         Let("q", E("q*(0.999866+q*q*(-0.3302995+q*q*(0.180141+q*q*(-0.085133+q*q*0.020835))))")),
         Let("q", E("select(abs(dx)<abs(dy),1.570796327-q,q)")),
@@ -763,11 +769,9 @@
         Let("arc", E("smoothstep(0.158,0.019,age)")),
         Let("kick", E("arc*smoothstep(0.007,0.025,age)")),
         Let("load", E("clamp(self.enemies_in_range-1)")),
-    ], out: ["aim", "draw", "age", "arc", "kick", "load"])],
-    mutable_fields: {
-        bearing: MutableField(initial: -0.511, update: E("bearing+(fract(0.5+(aim-bearing)/6.283185307)-0.5)*6.283185307*clamp((13+119*draw)*node.dt)*step(0.20,age)*clamp(self.enemies_in_range)")),
-        spring: MutableField(initial: 0, update: E("select(self.cooldown_progress>=1,max(draw,spring-7.64*node.dt),0)")),
-    }, visual: [
+        Let("bearing", E("aim")),
+        Let("spring", E("draw")),
+    ], out: ["bearing", "spring", "aim", "draw", "age", "arc", "kick", "load"])], visual: [
         Visual(offset: TowerCenter, fields: {bearing: 0, kick: 0, spring: 0}, visual: [
             Ellipse(rx: 0.563, ry: 0.295, offset: (0.103, 0.082), rotation: 0.15, fill: Shader(body: [
                 Let("x", E("pixel.uv_x")),
@@ -1100,28 +1104,36 @@
         footprint: Footprint(width: 1, height: 1), range: 3.2, cost: 10, priority: First,
         charge_time: 0.32, cooldown_time: 0.88,
         mutable_fields: {
-            previous: MutableField(initial: -1),
+            mark_x: MutableField(initial: -0.338), mark_y: MutableField(initial: -2.115), previous: MutableField(initial: -1),
             double: MutableField(initial: 0),
         },
         on_fire: Action(effects: [
             Damage(E("4 + 4 * (1 - (abs(target.entity_id - '//previous') > 0))")),
             SetField("double", E("1 - (abs(target.entity_id - '//previous') > 0)")),
             SetField("previous", E("target.entity_id")),
-        ]),
+        ], post_fire: [
+            SetField("mark_x", E("self.target_distance*cos(self.target_angle)")),
+            SetField("mark_y", E("self.target_distance*sin(self.target_angle)"))]),
         visual: "cabinet:visual:fork", tip_offset: (0,-0.86),
         events: [Event(on: TowerFire, duration: 0.30, visual: "cabinet:visual:shear")]),
 
     Zapper(id: "cabinet:tower:magnet", display_name: "Magnet",
         footprint: Footprint(width: 1, height: 1), range: 2.7, cost: 8, priority: Weakest,
         charge_time: 0.25, cooldown_time: 1.15,
-        on_fire: Action(effects: [Damage(4)]),
+        mutable_fields: {mark_x: MutableField(initial: 0.696), mark_y: MutableField(initial: -1.637)},
+        on_fire: Action(effects: [Damage(4)], post_fire: [
+            SetField("mark_x", E("self.target_distance*cos(self.target_angle)")),
+            SetField("mark_y", E("self.target_distance*sin(self.target_angle)"))]),
         visual: "cabinet:visual:magnet", tip_offset: (0,-0.68),
         events: [Event(on: TowerFire, duration: 0.35, visual: "cabinet:visual:pull")]),
 
     Zapper(id: "cabinet:tower:catch", display_name: "Catch",
         footprint: Footprint(width: 1, height: 1), range: 1.85, cost: 6, priority: Closest,
         charge_time: 0.12, cooldown_time: 0.28,
-        on_fire: Action(effects: [Damage(2)]),
+        mutable_fields: {mark_x: MutableField(initial: 0.872), mark_y: MutableField(initial: -1.112)},
+        on_fire: Action(effects: [Damage(2)], post_fire: [
+            SetField("mark_x", E("self.target_distance*cos(self.target_angle)")),
+            SetField("mark_y", E("self.target_distance*sin(self.target_angle)"))]),
         visual: "cabinet:visual:catch", tip_offset: (0,-0.46),
         events: [Event(on: TowerFire, duration: 0.20, visual: "cabinet:visual:bite")]),
 
@@ -1138,13 +1150,17 @@
         background: [
             Visual(bind: [P(body: [
                     Let("slit_phase", E("0.6283185307179586*node.time")),
+                    Let("shaft_lean", E("0.654+0.056*sin(slit_phase)")),
+                    Let("shaft_sway", E("0.1344*sin(slit_phase)")),
+                    Let("shaft_glow", E("0.81+0.14*cos(slit_phase+0.59)+0.05*sin(2*slit_phase)")),
                     Let("mote_phase", E("0.6283185307179586*node.time")),
-                ], out: ["slit_phase", "mote_phase"])], visual: [
+                ], out: ["shaft_lean", "shaft_sway", "shaft_glow", "mote_phase"])], visual: [
                 // The barred opening above the till admits the first blue daylight.
                 Rect(width: 15.32608696, height: 12.59782609, offset: (5.5, 3.125), fill: Color(r: 0.00212469, g: 0.00439144, b: 0.00972122, a: 1)),
-                Rect(width: 15.19565217, height: 2.81521739, offset: (5.5, -1.345), fill: Shader(body: [
-                    Let("x", E("pixel.uv_x")),
-                    Let("y", E("pixel.uv_y")),
+                // Only the two corners of the wall beside the arch show.
+                Rect(width: E("0.7173913+0.26086957*node.index"), height: E("1.04347826+0.47826087*node.index"), offset: (E("-1.07+5.54*node.index"), E("-2.16+0.22*node.index")), instances: 2, fill: Shader(body: [
+                    Let("x", E("0.13161659*(pixel.world_x-5.5)")),
+                    Let("y", E("0.71042471*(pixel.world_y+1.345)")),
                     Let("u", E("pixel.world_x")),
                     Let("v", E("pixel.world_y")),
                     Let("q", E("hash(floor(u*54),floor(v*156+3*u))")),
@@ -1158,9 +1174,10 @@
                     Let("b", E("0.022+0.284*p+0.151*h")),
                 ], r: "r", g: "g", b: "b")),
                 Ellipse(rx: 3.72222222, ry: 3.14444444, offset: (1.64, -0.32), fill: Color(r: 0.00242822, g: 0.00604883, b: 0.01096009, a: 1)),
-                Ellipse(rx: 3.57777778, ry: 3.06666667, offset: (1.64, -0.35), fill: Shader(body: [
-                    Let("x", E("pixel.uv_x")),
-                    Let("y", E("pixel.uv_y")),
+                // The steel arch shows as two arms between its dark borders. The alpha cuts the outer edge.
+                Rect(width: 1.19565217, height: 1.38043478, offset: (E("-0.85+4.98*node.index"), -2.005), instances: 2, fill: Shader(body: [
+                    Let("x", E("0.27950311*(pixel.world_x-1.64)")),
+                    Let("y", E("0.32608696*(pixel.world_y+0.35)")),
                     Let("d", E("sqrt(x*x+y*y)")),
                     Let("q", E("hash(floor(150*pixel.world_x),floor(81*pixel.world_y))")),
                     Let("h", E("0.49+0.22*sin(8*x-4*y)+0.16*cos(13*y+6*x)+0.11*q")),
@@ -1170,23 +1187,40 @@
                     Let("r", E("0.012+0.287*h*h+0.177*p")),
                     Let("g", E("0.018+0.312*h*h+0.106*p")),
                     Let("b", E("0.026+0.337*h*h+0.041*p")),
-                ], r: "r", g: "g", b: "b")),
+                    Let("a", E("smoothstep(0.905,0.895,d)")),
+                ], r: "r", g: "g", b: "b", a: "a")),
+                Rect(width: 0.57608696, height: 1, offset: (E("-1.34+5.95*node.index"), -0.94), instances: 2, fill: Shader(body: [
+                    Let("x", E("0.27950311*(pixel.world_x-1.64)")),
+                    Let("y", E("0.32608696*(pixel.world_y+0.35)")),
+                    Let("d", E("sqrt(x*x+y*y)")),
+                    Let("q", E("hash(floor(150*pixel.world_x),floor(81*pixel.world_y))")),
+                    Let("h", E("0.49+0.22*sin(8*x-4*y)+0.16*cos(13*y+6*x)+0.11*q")),
+                    Let("h", E("h+0.31*smoothstep(0.089,0.007,abs(d-0.81))-0.19*x-0.22*y")),
+                    Let("p", E("smoothstep(0.022,0.005,abs(d-0.869))")),
+                    Let("h", E("clamp(h)*smoothstep(0.913,0.867,d)")),
+                    Let("r", E("0.012+0.287*h*h+0.177*p")),
+                    Let("g", E("0.018+0.312*h*h+0.106*p")),
+                    Let("b", E("0.026+0.337*h*h+0.041*p")),
+                    Let("a", E("smoothstep(0.905,0.895,d)")),
+                ], r: "r", g: "g", b: "b", a: "a")),
                 Ellipse(rx: 3.34444444, ry: 2.85555556, offset: (1.64, -0.36), fill: Color(r: 0.00518152, g: 0.01228649, b: 0.02732089, a: 1)),
-                Ellipse(rx: 3.12222222, ry: 2.65555556, offset: (1.76, -0.3), fill: Shader(body: [
+                // Glass above the sill. The alpha cuts the arch.
+                Rect(width: 6.17391304, height: 2.34782609, offset: (1.76, -1.56), fill: Shader(body: [
                     Let("x", E("pixel.world_x")),
                     Let("y", E("pixel.world_y")),
                     Let("u", E("x-0.83")),
                     Let("v", E("y+1.83")),
                     Let("d", E("1/(1+1.2*u*u+1.81*v*v)")),
-                    Let("h", E("0.44+0.35*cos(2.1*x-1.72*y)+0.14*cos(12*y+1.9*x)")),
-                    Let("q", E("0.18*hash(floor(x*86),floor(y*51))")),
-                    Let("k", E("clamp(0.72-0.12*x-0.42*v+0.13*h+0.11*q)")),
-                    Let("p", E("0.15+0.85*smoothstep(-0.41,-1.36,y)")),
-                    Let("r", E("0.044+0.225*k*p+0.291*d")),
-                    Let("g", E("0.108+0.394*k*p+0.236*d")),
-                    Let("b", E("0.162+0.529*k*p+0.177*d")),
-                ], r: "r", g: "g", b: "b")),
-                Rect(width: 5.86956522, height: 1.35869565, opacity: 0.57, offset: (1.81, -0.895), fill: Shader(body: [
+                    Let("k", E("clamp(0.7871-0.12*x-0.42*v+0.0455*cos(2.1*x-1.72*y)+0.0182*cos(12*y+1.9*x))")),
+                    Let("k", E("k*(0.15+0.85*smoothstep(-0.41,-1.36,y))")),
+                    Let("r", E("0.044+0.225*k+0.291*d")),
+                    Let("g", E("0.108+0.394*k+0.236*d")),
+                    Let("b", E("0.162+0.529*k+0.177*d")),
+                    Let("u", E("0.32028470*(x-1.76)")),
+                    Let("v", E("0.37656904*(y+0.3)")),
+                    Let("a", E("smoothstep(0.82,0.8,u*u+v*v)")),
+                ], r: "r", g: "g", b: "b", a: "a")),
+                Rect(width: 5.86956522, height: 0.9673913, opacity: 0.57, offset: (1.81, -0.935), fill: Shader(body: [
                     Let("x", E("pixel.world_x")),
                     Let("y", E("pixel.world_y")),
                     Let("v", E("4.16*x")),
@@ -1316,9 +1350,25 @@
                     Let("g", E("0.016+0.269*d")),
                     Let("b", E("0.011+0.117*d+0.014*h")),
                 ], r: "r", g: "g", b: "b")),
-                RoundedRect(width: 8.23913043, height: 2.5173913, radius: 0.25, offset: (8.7, -1.612), fill: Shader(body: [
-                    Let("x", E("pixel.uv_x")),
-                    Let("y", E("pixel.uv_y")),
+                // The casing shows as a rim: the hinge side, the foot and the strip beyond the barrel.
+                RoundedRect(width: 0.64130435, height: 2.5173913, radius: 0.25, offset: (5.205, -1.612), fill: Shader(body: [
+                    Let("x", E("0.24274407*(pixel.world_x-8.7)")),
+                    Let("y", E("0.79447323*(pixel.world_y+1.612)")),
+                    Let("u", E("pixel.world_x")),
+                    Let("v", E("pixel.world_y")),
+                    Let("q", E("hash(floor(u*54),floor(v*156+3*u))")),
+                    Let("s", E("0.38+0.13*sin(1.86*u-1.24*v)+0.046*cos(13*u-8*v)+0.081*q")),
+                    Let("h", E("0.51*smoothstep(0.31,0.022,abs(y+0.59))+0.16*smoothstep(0.23,0.016,abs(y-0.59))")),
+                    Let("h", E("h+0.53*smoothstep(0.061,0.005,abs(y+0.79))+0.21*smoothstep(-0.62,-0.9,x)")),
+                    Let("p", E("clamp(s-0.18*y-0.082*x+0.27*h)")),
+                    Let("p", E("p*p*(0.28+0.72*smoothstep(0.92,0.77,abs(x)))")),
+                    Let("r", E("0.003+0.123*p+0.106*h")),
+                    Let("g", E("0.009+0.217*p+0.129*h")),
+                    Let("b", E("0.022+0.284*p+0.151*h")),
+                ], r: "r", g: "g", b: "b")),
+                Rect(width: E("6.45652174-5.9673913*node.index"), height: E("0.28913043+2.22826087*node.index"), offset: (E("8.23+4.025*node.index"), E("-0.587-1.025*node.index")), instances: 2, fill: Shader(body: [
+                    Let("x", E("0.24274407*(pixel.world_x-8.7)")),
+                    Let("y", E("0.79447323*(pixel.world_y+1.612)")),
                     Let("u", E("pixel.world_x")),
                     Let("v", E("pixel.world_y")),
                     Let("q", E("hash(floor(u*54),floor(v*156+3*u))")),
@@ -1338,8 +1388,7 @@
                     Let("u", E("x-7.06")),
                     Let("v", E("y+1.63")),
                     Let("d", E("sqrt(u*u+1.44*v*v)")),
-                    Let("q", E("hash(floor(70*x),floor(141*y+x*4))")),
-                    Let("s", E("clamp(0.49-0.13*u-0.18*v+0.066*q+0.092*sin(5*u+7*v))")),
+                    Let("s", E("clamp(0.523-0.13*u-0.18*v+0.092*sin(5*u+7*v))")),
                     Let("k", E("smoothstep(0.06,0.019,abs(d-1.68))+0.34*smoothstep(0.04,0.013,abs(d-1.81))")),
                     Let("s", E("s*(0.46+0.54*smoothstep(1.38,1.66,d))")),
                     Let("r", E("0.008+0.053*s*s+0.074*k")),
@@ -1638,9 +1687,10 @@
                 ], r: "r", g: "g", b: "b")),
                 // Stained steel sides and two interlocking hinge barrels.
                 Rect(width: 1.61956522, height: 7.76086957, offset: (-0.725, 3.37), fill: Color(r: 0.00402472, g: 0.00856813, b: 0.01520851, a: 1)),
-                RoundedRect(width: 1.51847826, height: 7.59782609, radius: 0.07391304, offset: (-0.7235, 3.365), fill: Shader(body: [
+                // Only the top lip of each side shows above the velvet.
+                RoundedRect(width: 1.51843478, height: 0.15434783, radius: 0.07391304, offset: (-0.7235, -0.059), fill: Shader(body: [
                     Let("x", E("pixel.uv_x")),
-                    Let("y", E("pixel.uv_y")),
+                    Let("y", E("0.26323346*(pixel.world_y-3.365)")),
                     Let("u", E("pixel.world_x")),
                     Let("v", E("pixel.world_y")),
                     Let("q", E("hash(floor(u*54),floor(v*156+3*u))")),
@@ -1655,9 +1705,9 @@
                 ], r: "r", g: "g", b: "b")),
                 RoundedRect(width: 1.36304348, height: 7.60543478, radius: 0.05326087, offset: (-0.711, 3.4315), fill: Color(r: 0.00212469, g: 0.00856813, b: 0.00856813, a: 1)),
                 Rect(width: 1.63043478, height: 7.76086957, offset: (11.73, 3.37), fill: Color(r: 0.00402472, g: 0.00856813, b: 0.01520851, a: 1)),
-                RoundedRect(width: 1.52934783, height: 7.59782609, radius: 0.07391304, offset: (11.7315, 3.365), fill: Shader(body: [
+                RoundedRect(width: 1.52934783, height: 0.15434783, radius: 0.07391304, offset: (11.7315, -0.059), fill: Shader(body: [
                     Let("x", E("pixel.uv_x")),
-                    Let("y", E("pixel.uv_y")),
+                    Let("y", E("0.26323346*(pixel.world_y-3.365)")),
                     Let("u", E("pixel.world_x")),
                     Let("v", E("pixel.world_y")),
                     Let("q", E("hash(floor(u*54),floor(v*156+3*u))")),
@@ -1847,24 +1897,57 @@
                 Rect(width: 11.97826087, height: 7.45869565, offset: (5.5, 3.358), fill: Shader(body: [
                     Let("x", E("pixel.world_x")),
                     Let("y", E("pixel.world_y")),
-                    Let("p", E("hash(floor(79*x+33*y),floor(114*y-9*x))")),
-                    Let("q", E("hash(floor(39*x-19*y),floor(43*y+26*x))")),
                     Let("d", E("min(min(x,11-x),min(y,6.75-y))")),
-                    Let("k", E("0.57+0.18*cos(0.71*x-0.8*y)+0.09*cos(2.32*y+0.37*x)+0.086*sin(2.68*x+1.47*y)")),
-                    Let("k", E("k+0.023*sin(11.7*x+9*y+2.4*sin(4*y+3*x))+0.019*sin(83*y-42*x)")),
-                    Let("h", E("0.41+0.39*smoothstep(0.042,0.74,d)+0.19*smoothstep(0.69,1.8,d)")),
-                    Let("h", E("h*(0.73+0.31*q+0.19*p)*(0.44+0.45*k)")),
-                    Let("j", E("0.37*smoothstep(0.086,0.013,abs(d-0.132))+0.16*smoothstep(0.036,0.006,abs(d-0.221))")),
-                    Let("j", E("j*(0.54+0.46*p)")),
-                    Let("u", E("x-0.654*y-0.056*(y+2.4)*sin(slit_phase)")),
-                    Let("v", E("0.054+0.019*(y+2.32)")),
-                    Let("s", E("smoothstep(0.49+v,0.45-v,abs(u-1.78))+0.49*smoothstep(0.27+v,0.198-v,abs(u-2.879))")),
-                    Let("s", E("s+0.22*smoothstep(0.63+v,0.51-v,abs(u-3.944))")),
-                    Let("s", E("s*(0.81+0.14*cos(slit_phase+0.59)+0.05*sin(2*slit_phase))*smoothstep(7.88,-1.52,y)")),
-                    Let("s", E("s*(0.36+0.27*h+0.42*p+0.11*q)")),
-                    Let("r", E("0.002+0.008*h+0.089*s+0.067*j")),
-                    Let("g", E("0.009+0.134*h*h+0.148*s+0.061*j")),
-                    Let("b", E("0.012+0.088*h*h+0.164*s+0.04*j")),
+                    Let("k", E("0.6965+0.081*cos(0.71*x-0.8*y)+0.0405*cos(2.32*y+0.37*x)+0.0387*sin(2.68*x+1.47*y)")),
+                    Let("h", E("(0.73+0.31*hash(floor(39*x-19*y),floor(43*y+26*x))+0.19*hash(floor(79*x+33*y),floor(114*y-9*x)))*k")),
+                    Let("h", E("h*(0.41+0.39*smoothstep(0.042,0.74,d)+0.19*smoothstep(0.69,1.8,d))")),
+                    Let("p", E("h*h")),
+                    Let("r", E("0.002+0.008*h")),
+                    Let("g", E("0.009+0.134*p")),
+                    Let("b", E("0.012+0.088*p")),
+                ], r: "r", g: "g", b: "b")),
+                // Two woven lines follow the edge of the bed.
+                Rect(width: 11.89130435, height: 0.25217391, offset: (5.5, E("0.146+6.458*node.index")), instances: 2, blend_mode: AdditiveBlend(), fill: Shader(body: [
+                    Let("x", E("pixel.world_x")),
+                    Let("y", E("pixel.world_y")),
+                    Let("d", E("min(min(x,11-x),min(y,6.75-y))")),
+                    Let("j", E("(0.37*smoothstep(0.086,0.013,abs(d-0.132))+0.16*smoothstep(0.036,0.006,abs(d-0.221)))*(0.54+0.46*hash(floor(79*x+33*y),floor(114*y-9*x)))")),
+                    Let("r", E("0.067*j")),
+                    Let("g", E("0.061*j")),
+                    Let("b", E("0.04*j")),
+                ], r: "r", g: "g", b: "b")),
+                Rect(width: 0.25217391, height: 6.7673913, offset: (E("0.146+10.708*node.index"), 3.375), instances: 2, blend_mode: AdditiveBlend(), fill: Shader(body: [
+                    Let("x", E("pixel.world_x")),
+                    Let("y", E("pixel.world_y")),
+                    Let("d", E("min(min(x,11-x),min(y,6.75-y))")),
+                    Let("j", E("(0.37*smoothstep(0.086,0.013,abs(d-0.132))+0.16*smoothstep(0.036,0.006,abs(d-0.221)))*(0.54+0.46*hash(floor(79*x+33*y),floor(114*y-9*x)))")),
+                    Let("r", E("0.067*j")),
+                    Let("g", E("0.061*j")),
+                    Let("b", E("0.04*j")),
+                ], r: "r", g: "g", b: "b")),
+                // The light shafts and their motes, in rows that follow the slant.
+                Rect(width: E("4.5575+0.1243*node.index"), height: 0.82874, offset: (E("3.1622+0.4986*node.index"), E("0.30822+0.76244*node.index")), instances: 9, blend_mode: AdditiveBlend(), fill: Shader(body: [
+                    Let("x", E("pixel.world_x")),
+                    Let("y", E("pixel.world_y")),
+                    Let("u", E("x-shaft_lean*y-shaft_sway")),
+                    Let("v", E("0.0981+0.019*y")),
+                    Let("s", E("smoothstep(0.49+v,0.45-v,abs(u-1.78))+0.49*smoothstep(0.27+v,0.198-v,abs(u-2.879))+0.22*smoothstep(0.63+v,0.51-v,abs(u-3.944))")),
+                    Let("s", E("s*shaft_glow*smoothstep(7.88,-1.52,y)")),
+                    Let("u", E("2.07*x+0.51*y")),
+                    Let("v", E("2.61*y-0.42*x")),
+                    Let("p", E("hash(floor(u),floor(v))")),
+                    Let("q", E("hash(floor(u)+3,floor(v))")),
+                    Let("h", E("mote_phase+6.28*p")),
+                    Let("u", E("fract(u)-0.29-0.4*q-0.191*sin(h)-0.036*cos(2*h)")),
+                    Let("v", E("fract(v)-0.31-0.38*p-0.192*cos(h+q)")),
+                    Let("d", E("sqrt(u*u+0.74*v*v)")),
+                    Let("k", E("smoothstep(0.068,0.008,d)*(0.18+0.57*q)+0.12*smoothstep(0.138,0.014,d)")),
+                    Let("a", E("s*(0.071+k)")),
+                    Let("a", E("a*step(0.01,a)")),
+                    Let("s", E("s*(0.479+0.029*y+0.429*hash(floor(79*x+33*y),floor(114*y-9*x)))")),
+                    Let("r", E("0.089*s+a*(0.71+0.23*k)")),
+                    Let("g", E("0.148*s+a*(0.837+0.14*k)")),
+                    Let("b", E("0.164*s+a*(0.889+0.043*k)")),
                 ], r: "r", g: "g", b: "b")),
                 RoundedRect(width: 1.01521739, height: 0.74782609, radius: 0.07391304, opacity: 0.42, offset: (6.5, 3.375), fill: Shader(body: [
                     Let("x", E("pixel.uv_x")),
@@ -2433,6 +2516,28 @@
                     Let("g", E("0.016+0.269*d")),
                     Let("b", E("0.011+0.117*d+0.014*h")),
                 ], r: "r", g: "g", b: "b")),
+                // The same air drifts across the clasp.
+                Ellipse(rx: 0.47444444, ry: 0.33777778, offset: (5.477, 5.568), fill: Shader(body: [
+                    Let("x", E("pixel.world_x")),
+                    Let("y", E("pixel.world_y")),
+                    Let("u", E("x-shaft_lean*y-shaft_sway")),
+                    Let("v", E("0.0981+0.019*y")),
+                    Let("s", E("smoothstep(0.49+v,0.45-v,abs(u-1.78))+0.49*smoothstep(0.27+v,0.198-v,abs(u-2.879))+0.22*smoothstep(0.63+v,0.51-v,abs(u-3.944))")),
+                    Let("s", E("s*shaft_glow*smoothstep(7.88,-1.52,y)")),
+                    Let("u", E("2.07*x+0.51*y")),
+                    Let("v", E("2.61*y-0.42*x")),
+                    Let("p", E("hash(floor(u),floor(v))")),
+                    Let("q", E("hash(floor(u)+3,floor(v))")),
+                    Let("h", E("mote_phase+6.28*p")),
+                    Let("u", E("fract(u)-0.29-0.4*q-0.191*sin(h)-0.036*cos(2*h)")),
+                    Let("v", E("fract(v)-0.31-0.38*p-0.192*cos(h+q)")),
+                    Let("d", E("sqrt(u*u+0.74*v*v)")),
+                    Let("k", E("smoothstep(0.068,0.008,d)*(0.18+0.57*q)+0.12*smoothstep(0.138,0.014,d)")),
+                    Let("a", E("s*(0.071+k)")),
+                    Let("r", E("0.71+0.23*k")),
+                    Let("g", E("0.837+0.14*k")),
+                    Let("b", E("0.889+0.043*k")),
+                ], r: "r", g: "g", b: "b", a: "a")),
                 RoundedRect(width: 0.98586957, height: 0.64782609, radius: 0.13913043, opacity: 0.91, offset: (7.4935, 5.677), fill: Color(r: 0.00182116, g: 0.00651209, b: 0.01032982, a: 1)),
                 RoundedRect(width: 0.91630435, height: 0.63804348, radius: 0.11195652, offset: (7.4815, 5.6185), fill: Shader(body: [
                     Let("x", E("pixel.uv_x")),
@@ -2489,26 +2594,12 @@
                 ], r: "r", g: "g", b: "b")),
                 // A hand-stitched saddle-leather wrap, rubbed bare around the pull.
                 RoundedRect(width: 15.21195652, height: 2.32391304, radius: 0.09021739, offset: (5.5075, 7.822), fill: Color(r: 0.00182116, g: 0.00604883, b: 0.01298303, a: 1)),
-                RoundedRect(width: 15.06195652, height: 2.19673913, radius: 0.09347826, offset: (5.5005, 7.8525), fill: Shader(body: [
-                    Let("x", E("pixel.uv_x")),
-                    Let("y", E("pixel.uv_y")),
-                    Let("u", E("pixel.world_x")),
-                    Let("v", E("pixel.world_y")),
-                    Let("q", E("hash(floor(u*54),floor(v*156+3*u))")),
-                    Let("s", E("0.38+0.13*sin(1.86*u-1.24*v)+0.046*cos(13*u-8*v)+0.081*q")),
-                    Let("h", E("0.51*smoothstep(0.31,0.022,abs(y+0.59))+0.16*smoothstep(0.23,0.016,abs(y-0.59))")),
-                    Let("h", E("h+0.53*smoothstep(0.061,0.005,abs(y+0.79))+0.21*smoothstep(-0.62,-0.9,x)")),
-                    Let("p", E("clamp(s-0.18*y-0.082*x+0.27*h)")),
-                    Let("p", E("p*p*(0.28+0.72*smoothstep(0.92,0.77,abs(x)))")),
-                    Let("r", E("0.003+0.123*p+0.106*h")),
-                    Let("g", E("0.009+0.217*p+0.129*h")),
-                    Let("b", E("0.022+0.284*p+0.151*h")),
-                ], r: "r", g: "g", b: "b")),
-                RoundedRect(width: 14.97391304, height: 1.90108696, radius: 0.1826087, offset: (5.499, 7.9365), fill: Shader(body: [
+                // The wrap in three rows. Only the outer two hold stitches and shine.
+                Rect(width: 14.97391304, height: E("0.44565217-0.06413043*node.index"), offset: (5.499, E("7.245+1.3905*node.index")), instances: 2, fill: Shader(body: [
                     Let("x", E("pixel.world_x")),
                     Let("y", E("pixel.world_y")),
-                    Let("u", E("pixel.uv_x")),
-                    Let("v", E("pixel.uv_y")),
+                    Let("u", E("0.13356562*(x-5.499)")),
+                    Let("v", E("1.05203*(y-7.9365)")),
                     Let("q", E("hash(floor(117*x+8*y),floor(106*y))")),
                     Let("z", E("hash(floor(x*32),floor(y*36+x*5))")),
                     Let("p", E("0.43+0.19*q+0.081*cos(8*x-4*y+4*z)+0.16*z-0.18*v")),
@@ -2521,6 +2612,19 @@
                     Let("r", E("0.027+0.086*p*p+0.103*h+0.27*s")),
                     Let("g", E("0.009+0.033*p*p+0.061*h+0.175*s")),
                     Let("b", E("0.014+0.022*p*p+0.044*h+0.087*s")),
+                ], r: "r", g: "g", b: "b")),
+                Rect(width: 14.97391304, height: 1.16304348, offset: (5.499, 7.955), fill: Shader(body: [
+                    Let("x", E("pixel.world_x")),
+                    Let("y", E("pixel.world_y")),
+                    Let("u", E("0.13356562*(x-5.499)")),
+                    Let("z", E("hash(floor(x*32),floor(y*36+x*5))")),
+                    Let("p", E("1.9329+0.19*hash(floor(117*x+8*y),floor(106*y))+0.081*cos(8*x-4*y+4*z)+0.16*z-0.18937*y")),
+                    Let("p", E("p+0.19*sin(2.81*x+3.1*y)+0.098*sin(y*21+3*u)")),
+                    Let("p", E("clamp(p)*(0.38+0.62*smoothstep(0.908,0.769,abs(u)))")),
+                    Let("p", E("p*p")),
+                    Let("r", E("0.027+0.086*p")),
+                    Let("g", E("0.009+0.033*p")),
+                    Let("b", E("0.014+0.022*p")),
                 ], r: "r", g: "g", b: "b")),
                 RoundedRect(width: 15.12608696, height: 0.4423913, radius: 0.04456522, opacity: 0.77, offset: (5.481, 6.9875), fill: Color(r: 0.00334654, g: 0.00651209, b: 0.01032982, a: 1)),
                 RoundedRect(width: 15.09782609, height: 0.32391304, radius: 0.05652174, offset: (5.495, 6.915), fill: Shader(body: [
@@ -2538,9 +2642,9 @@
                     Let("b", E("0.011+0.117*d+0.014*h")),
                 ], r: "r", g: "g", b: "b")),
                 RoundedRect(width: 14.99565217, height: 0.03369565, radius: 0.01304348, opacity: 0.64, offset: (5.488, 6.7775), fill: Color(r: 0.6653873, g: 0.5332764, b: 0.27049779, a: 1)),
-                Rect(width: 3.47934783, height: 1.09456522, opacity: 0.81, offset: (1.1015, 7.8635), fill: Shader(body: [
+                Rect(width: 3.47934783, height: 0.80997826, opacity: 0.81, offset: (1.1015, 7.8635), fill: Shader(body: [
                     Let("x", E("pixel.uv_x")),
-                    Let("y", E("pixel.uv_y")),
+                    Let("y", E("0.74*pixel.uv_y")),
                     Let("d", E("sqrt(x*x+y*y)")),
                     Let("u", E("13*x+0.93*sin(4*x)")),
                     Let("v", E("y+0.16*cos(5*x)")),
@@ -2553,9 +2657,9 @@
                     Let("g", E("0.15")),
                     Let("b", E("0.069")),
                 ], r: "r", g: "g", b: "b", a: "a")),
-                Rect(width: 3.45543478, height: 1.09456522, opacity: 0.81, offset: (9.8795, 7.8635), fill: Shader(body: [
+                Rect(width: 3.45543478, height: 0.80997826, opacity: 0.81, offset: (9.8795, 7.8635), fill: Shader(body: [
                     Let("x", E("pixel.uv_x")),
-                    Let("y", E("pixel.uv_y")),
+                    Let("y", E("0.74*pixel.uv_y")),
                     Let("d", E("sqrt(x*x+y*y)")),
                     Let("u", E("13*x+0.93*sin(4*x)")),
                     Let("v", E("y+0.16*cos(5*x)")),
@@ -2835,14 +2939,13 @@
                     Let("b", E("0.041+0.34*p*p+0.72*h")),
                 ], r: "r", g: "g", b: "b")),
                 // Air above the sill. Only drifting motes in the shafts catch the light.
-                Rect(width: 7.95326087, height: 6.05, offset: (2.2945, 0.154), fill: Shader(body: [
+                Rect(width: E("4.2128+0.1395*node.index"), height: 0.93007, offset: (E("1.5173+0.5596*node.index"), E("-2.21217+0.85567*node.index")), instances: 3, fill: Shader(body: [
                     Let("x", E("pixel.world_x")),
                     Let("y", E("pixel.world_y")),
-                    Let("u", E("x-0.654*y-0.056*(y+2.4)*sin(slit_phase)")),
-                    Let("v", E("0.054+0.019*(y+2.32)")),
-                    Let("s", E("smoothstep(0.49+v,0.45-v,abs(u-1.78))+0.49*smoothstep(0.27+v,0.198-v,abs(u-2.879))")),
-                    Let("s", E("s+0.22*smoothstep(0.63+v,0.51-v,abs(u-3.944))")),
-                    Let("s", E("s*(0.81+0.14*cos(slit_phase+0.59)+0.05*sin(2*slit_phase))*smoothstep(7.88,-1.52,y)")),
+                    Let("u", E("x-shaft_lean*y-shaft_sway")),
+                    Let("v", E("0.0981+0.019*y")),
+                    Let("s", E("smoothstep(0.49+v,0.45-v,abs(u-1.78))+0.49*smoothstep(0.27+v,0.198-v,abs(u-2.879))+0.22*smoothstep(0.63+v,0.51-v,abs(u-3.944))")),
+                    Let("s", E("s*shaft_glow*smoothstep(7.88,-1.52,y)")),
                     Let("u", E("2.07*x+0.51*y")),
                     Let("v", E("2.61*y-0.42*x")),
                     Let("p", E("hash(floor(u),floor(v))")),
@@ -2851,34 +2954,8 @@
                     Let("u", E("fract(u)-0.29-0.4*q-0.191*sin(h)-0.036*cos(2*h)")),
                     Let("v", E("fract(v)-0.31-0.38*p-0.192*cos(h+q)")),
                     Let("d", E("sqrt(u*u+0.74*v*v)")),
-                    Let("k", E("smoothstep(0.068,0.008,d)*(0.18+0.57*q)")),
-                    Let("k", E("k+0.12*smoothstep(0.138,0.014,d)")),
-                    Let("j", E("smoothstep(0.92,0.79,abs(pixel.uv_x))*smoothstep(0.92,0.78,abs(pixel.uv_y))")),
-                    Let("a", E("j*clamp(s*(0.071+k))")),
-                    Let("r", E("0.71+0.23*k")),
-                    Let("g", E("0.837+0.14*k")),
-                    Let("b", E("0.889+0.043*k")),
-                ], r: "r", g: "g", b: "b", a: "a")),
-                Rect(width: 6.25652174, height: 4.91521739, offset: (5.553, 4.531), fill: Shader(body: [
-                    Let("x", E("pixel.world_x")),
-                    Let("y", E("pixel.world_y")),
-                    Let("u", E("x-0.654*y-0.056*(y+2.4)*sin(slit_phase)")),
-                    Let("v", E("0.054+0.019*(y+2.32)")),
-                    Let("s", E("smoothstep(0.49+v,0.45-v,abs(u-1.78))+0.49*smoothstep(0.27+v,0.198-v,abs(u-2.879))")),
-                    Let("s", E("s+0.22*smoothstep(0.63+v,0.51-v,abs(u-3.944))")),
-                    Let("s", E("s*(0.81+0.14*cos(slit_phase+0.59)+0.05*sin(2*slit_phase))*smoothstep(7.88,-1.52,y)")),
-                    Let("u", E("2.07*x+0.51*y")),
-                    Let("v", E("2.61*y-0.42*x")),
-                    Let("p", E("hash(floor(u),floor(v))")),
-                    Let("q", E("hash(floor(u)+3,floor(v))")),
-                    Let("h", E("mote_phase+6.28*p")),
-                    Let("u", E("fract(u)-0.29-0.4*q-0.191*sin(h)-0.036*cos(2*h)")),
-                    Let("v", E("fract(v)-0.31-0.38*p-0.192*cos(h+q)")),
-                    Let("d", E("sqrt(u*u+0.74*v*v)")),
-                    Let("k", E("smoothstep(0.068,0.008,d)*(0.18+0.57*q)")),
-                    Let("k", E("k+0.12*smoothstep(0.138,0.014,d)")),
-                    Let("j", E("smoothstep(0.92,0.79,abs(pixel.uv_x))*smoothstep(0.92,0.78,abs(pixel.uv_y))")),
-                    Let("a", E("j*clamp(s*(0.071+k))")),
+                    Let("k", E("smoothstep(0.068,0.008,d)*(0.18+0.57*q)+0.12*smoothstep(0.138,0.014,d)")),
+                    Let("a", E("s*(0.071+k)")),
                     Let("r", E("0.71+0.23*k")),
                     Let("g", E("0.837+0.14*k")),
                     Let("b", E("0.889+0.043*k")),

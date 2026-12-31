@@ -1,7 +1,6 @@
 // Trusted, ordered mission sources. The address bar selects only a key.
-import { defineMissions, planLink } from './mission_plan.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
+import { defineMissions } from './mission_plan.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
 
-export { planLink };
 export const { choices, missions } = defineMissions([
     {
         key: 'crossing', title: 'Crossing', display: 'top-down',

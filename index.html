@@ -3,13 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0e1116">
+    <meta name="theme-color" content="#101719">
     <title>Towers · Shader gallery</title>
     <link rel="icon" href="data:,">
     <style>
         :root {
             color-scheme: dark;
-            --bg: #0e1116;
+            --bg: #101719;
             --panel: #181d24;
             --control: #232a33;
             --line: #313943;
@@ -28,26 +28,38 @@
         }
         * { box-sizing: border-box; }
         body { margin: 0; color: var(--text); background: var(--bg); font: 14px/1.5 system-ui, sans-serif; }
-        [hidden], #warnings:empty, #selection-report:empty, #flash-warning:empty, #page-problem:empty,
+        [hidden], #selection-report:empty, #flash-warning:empty, #page-problem:empty,
         #transition:empty, #frame-stats:empty, #fields-panel:empty, #comparison:empty { display: none !important; }
-        h1, h2, p, pre { margin: 0; }
+        h2, p, pre { margin: 0; }
         h2, #editor-pane > summary { font-size: 17px; font-weight: 630; letter-spacing: -.025em; }
         svg { flex: none; }
         svg:not(.mark) {
             width: 19px; height: 19px; fill: none; stroke: currentColor;
             stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
         }
-        h2 svg, .mark, #editor-pane svg { color: var(--accent); }
-        header, main, #missions { width: min(600px, 100% - 16px); margin-inline: auto; }
-        header, .brand, .view-tools, .stepper, .time-controls, .live, .subhead, h2,
+        h2 svg, #editor-pane svg { color: var(--accent); }
+        /* web/visual_demo.html and web/mission.html have the same header. */
+        header, header :is(b, nav, a) { display: flex; align-items: center; }
+        header {
+            height: 48px; border-bottom: 1px solid #2f3b41; font: 600 15px/1 system-ui, sans-serif;
+            padding: 0 max(min(24px, 3vw), env(safe-area-inset-right)) 0 max(min(24px, 3vw), env(safe-area-inset-left));
+        }
+        header b { gap: 8px; margin-right: 10px; font-size: 18px; letter-spacing: -.5px; color: #f4f5f1; }
+        .mark { width: 28px; height: 28px; color: #a6efd6; }
+        header a {
+            height: 48px; padding: 3px 13px 0; border-bottom: 3px solid transparent;
+            color: #bac6ca; font-weight: 600; text-decoration: none;
+        }
+        header a:hover { color: #f4f5f1; }
+        header a[aria-current] { color: #a6efd6; border-color: #a6efd6; }
+        header a:focus-visible { outline: 3px solid #fdd87d; outline-offset: -4px; border-radius: 8px; }
+
+        main { width: min(600px, 100% - 16px); margin-inline: auto; }
+        .view-tools, .stepper, .time-controls, .live, .subhead, h2,
         .check, .measure-row, .queue, .actions, .controls, #hybrid-budget, summary {
             display: flex; align-items: center; gap: 8px;
         }
         .live, .subhead, .measure-row { justify-content: space-between; }
-        header { min-height: 64px; border-bottom: 1px solid var(--line); padding-inline: 4px; }
-        .brand { margin-right: auto; gap: 5px; font-size: 17px; font-weight: 700; letter-spacing: -.04em; }
-        h1 { color: var(--sub); font-size: 14px; font-weight: 470; letter-spacing: -.02em; }
-        h1::before { content: "/"; margin-inline: 3px 8px; color: #617081; }
         main { padding-block: var(--gap) max(48px, env(safe-area-inset-bottom)); }
         #render-pane { display: grid; gap: var(--gap); grid-template-columns: minmax(0,1fr); }
         .stage, aside, .box, .picker { min-width: 0; }
@@ -78,15 +90,17 @@
         @media (hover: hover) {
             button:enabled:hover, select:enabled:hover { background-color: #303a46; border-color: #657488; }
             button.accent:enabled:hover, #one-frame:enabled:hover { background-color: #aeffe6; }
-            summary:hover, .check:hover, #open-editor:hover, #back:hover { color: var(--accent); }
+            summary:hover, .check:hover, #shortcuts button:hover, #back:hover, #page-mode:hover { color: var(--accent); }
         }
         @media (forced-colors: active) {
             select { appearance: auto; padding-right: 4px; }
         }
-        #open-editor { background-color: transparent; padding-inline: 10px; }
-        #open-editor svg, #quick-zoom span { display: none; }
 
-        .view-tools { margin-bottom: var(--gap); }
+        .stage-tools { display: flex; align-items: end; gap: 8px; margin-bottom: var(--gap); }
+        .stage-tools > fieldset { flex: 1; }
+        .stage:not(.full) #full-screen { color: var(--accent); background-color: var(--soft); border-color: #355858; }
+        .stage:not(.full) :is(.shrink, .floating), .stage.full .grow { display: none; }
+        .dock { display: contents; }
         #file-select {
             flex: 1; min-width: 0; font-size: 16px; font-weight: 620; letter-spacing: -.02em;
             padding-left: 12px; background-color: var(--panel); border-color: var(--line);
@@ -96,13 +110,12 @@
         .stepper button:first-child { border-radius: 9px 0 0 9px; }
         .stepper button:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; }
         .stepper button:focus-visible { z-index: 1; }
-        #quick-zoom { color: var(--accent); background-color: var(--soft); border-color: #355858; padding-inline: 10px; flex: none; }
-        #quick-zoom svg { width: 22px; height: 22px; stroke-width: 1.45; }
-        .viewport { position: relative; }
+        .viewport { position: relative; overflow: hidden; border-radius: 12px; }
         .viewport canvas {
             display: block; max-width: 100%; height: auto; aspect-ratio: 1; touch-action: none;
-            outline: 1px solid #ffffff19; outline-offset: -1px; border-radius: 12px; background: #11161d;
+            outline: 1px solid #ffffff19; outline-offset: -1px; border-radius: 12px; background: #11161d; cursor: grab;
         }
+        .viewport canvas:active { cursor: grabbing; }
         .viewport .accelerated { position: absolute; inset: 0; width: 100%; pointer-events: none; }
         .time-controls { margin-top: var(--gap); }
         #time-slider { flex: 1; width: 0; }
@@ -116,7 +129,7 @@
             content: ""; width: 14px; height: 16px; background: currentColor;
             clip-path: polygon(7% 0, 100% 50%, 7% 100%);
         }
-        #btn-pause[aria-label="Pause"]::before, .field-row button[aria-pressed="true"]::before {
+        #btn-pause[aria-label="Pause"]::before, .scrubbing #btn-pause::before, .field-row button[aria-pressed="true"]::before {
             clip-path: polygon(0 0,36% 0,36% 100%,64% 100%,64% 0,100% 0,100% 100%,0 100%);
         }
         #rate-select { padding-inline: 7px 23px; background-position: right 5px center; }
@@ -124,8 +137,11 @@
         #auto-hint { margin: 0 0 12px; color: var(--sub); font-size: 13px; }
         #prepare-shader { margin-top: 8px; width: 100%; }
         #camera-help { padding-inline: 4px; font-size: 12px; color: var(--muted); }
+        #shortcuts { display: flex; gap: 8px; margin-top: 10px; }
+        #shortcuts button { flex: 1; background-color: transparent; }
+        .stage.full #shortcuts { display: none; }
         #frame-stats, #hybrid-value { color: var(--accent); }
-        #warnings, #selection-report, #flash-warning, #page-problem, #transition {
+        #selection-report, #flash-warning, #page-problem, #transition {
             margin-top: 10px; padding: 9px 12px; font-size: 13px; overflow-wrap: anywhere;
             border-radius: 7px; background: #332b21; color: var(--warning);
         }
@@ -159,7 +175,7 @@
         #presentation { font-size: 13px; padding-inline: 8px; }
         .actions button, .queue button { flex: 1; padding-inline: 6px; }
         #stop-render { flex-grow: 1.26; }
-        .tip, .shortcuts, details p, #hybrid-source-range {
+        .tip, details p, #hybrid-source-range {
             font-size: 13px; line-height: 1.5; color: var(--sub); margin-top: 10px;
         }
         #interpreter-state { margin: 0; }
@@ -177,7 +193,7 @@
             overflow-wrap: anywhere; white-space: pre-wrap; font: 12.5px/1.65 var(--mono); color: #c9d3df; margin-top: 10px;
         }
         #comparison::first-line { color: var(--accent); }
-        #comparison.failed, #comparison.failed::first-line, .warn-line.is-error { color: var(--error); }
+        #comparison.failed, #comparison.failed::first-line { color: var(--error); }
         .frame details { border-top: 1px solid var(--line); margin-top: 12px; }
         .frame details:last-child:not([open]) { margin-bottom: -8px; }
         #measurements, #hybrid-groups { max-height: 55vh; overflow: auto; }
@@ -199,49 +215,13 @@
         .selector-row { grid-template-columns: auto minmax(0,1fr); align-items: center; margin: 10px 0 12px; }
         .selector-row label { color: var(--sub); }
         #id-select, #mod-input { width: 100%; }
-        #editor-container {
-            height: min(56vh,560px); min-height: 250px; display: flex; overflow: hidden;
-            position: relative; background: var(--bg); border: 1px solid var(--edge); border-radius: 9px;
-        }
-        #editor-container:focus-within { border-color: var(--accent); }
-        #editor-container.has-error { border-color: var(--error); }
-        #line-numbers, #ron-input { font: 14px/1.5 var(--mono); padding-block: 12px; }
-        #line-numbers {
-            position: relative; min-width: 4ch; padding-inline: 6px; text-align: right; color: var(--muted);
-            overflow: hidden; user-select: none; border-right: 1px solid var(--line); flex-shrink: 0;
-        }
-        #line-numbers pre { font: inherit; position: relative; z-index: 1; }
-        #line-error-highlight { position: absolute; inset-inline: 0; height: 1.5em; background: #713535; display: none; }
-        #ron-input {
-            min-width: 0; flex: 1; background: transparent; color: #e2e8ed; caret-color: var(--accent);
-            border: 0; padding-inline: 12px; resize: none; tab-size: 4; outline: none;
-        }
-        #warnings { max-height: 150px; overflow: auto; }
-        .warn-line.clickable { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
         .controls { margin-top: 14px; flex-wrap: wrap; }
         .controls button { flex: 1 0 40%; padding-inline: 7px; }
-        .shortcuts { display: none; }
-        kbd { font: 12px var(--mono); color: var(--text); }
 
         @media (pointer: coarse) {
-            select, .picker select, input:is([type="text"],[type="number"]), #line-numbers, #ron-input { font-size: 16px; }
-        }
-        @media (max-width: 579px) {
-            #quick-zoom svg { display: none; }
-            #quick-zoom span { display: block; }
-            #quick-zoom { font-size: 13px; padding-inline: 7px; }
-        }
-        @media (max-width: 429px) {
-            .brand { display: grid; grid-template-columns: auto 1fr; gap: 0 6px; line-height: 1.25; }
-            .mark { grid-row: span 2; }
-            h1 { grid-column: 2; font-size: 12px; }
-            h1::before { content: none; }
+            select, .picker select, input:is([type="text"],[type="number"]) { font-size: 16px; }
         }
         @media (max-width: 359px) {
-            .brand { font-size: 16px; }
-            .mark { width: 27px; }
-            #file-select { padding-left: 8px; }
-            #open-editor { font-size: 13px; padding-inline: 7px; }
             .time-controls, .view-tools { gap: 5px; }
             #time-display { font-size: 11px; }
             .check, #interpreter-profile, #presentation, .queue button { font-size: 13px; }
@@ -249,13 +229,8 @@
         }
         @media (min-width: 470px) {
             :root { --gap: 16px; --pad: 18px; }
-            header { min-height: 68px; }
-            .brand { font-size: 20px; gap: 8px; }
-            h1 { font-size: 16px; }
-            h1::before { margin-inline: 6px 14px; }
-            #open-editor svg { display: block; }
             #file-select { font-size: 19px; line-height: 1.4; }
-            .view-tools, .time-controls { gap: 12px; }
+            .stage-tools, .view-tools, .time-controls { gap: 12px; }
             #time-display, .live, #hybrid-value { font-size: 13px; }
             #camera-help { font-size: 13px; }
             .render-controls { grid-template-columns: repeat(3,minmax(0,1fr)); }
@@ -263,17 +238,13 @@
             #interpreter-options .check { font-size: 14px; }
             .controls button { flex: 0 1 auto; padding-inline: 11px; }
             #back { margin-left: auto; }
-            .shortcuts { display: block; }
         }
         @media (min-width: 580px) {
             .selector-row { grid-template-columns: auto 116px auto minmax(0,1fr); }
-            #quick-zoom span { display: block; }
         }
         @media (min-width: 1024px) {
             :root { --gap: 18px; --pad: 20px; }
-            header, main, #missions { width: min(1152px, 100% - 48px); }
-            header { min-height: 76px; }
-            main { padding-top: 24px; }
+            main { width: min(1152px, 100% - 48px); padding-top: 24px; }
             #render-pane { grid-template-columns: 600px minmax(0,1fr); gap: clamp(20px,3vw,40px); }
             .render-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
             .render-controls > :first-child { grid-column: 1/-1; }
@@ -290,7 +261,6 @@
         /* Keep room to scroll outside the pan and zoom surface on landscape phones. */
         @media (orientation: landscape) and (max-height: 540px) {
             :root { --gap: 8px; --pad: 14px; }
-            header { min-height: 56px; }
             main { padding-top: 8px; }
             .viewport { max-width: max(120px, calc(100svh - 174px)); margin-inline: auto; }
             .time-controls, .view-tools { gap: 6px; }
@@ -302,80 +272,170 @@
             .viewport { max-width: calc(100svh - 198px); margin-inline: auto; }
         }
         @media (min-width: 660px) and (max-height: 540px) {
-            header, main, #missions { width: min(980px, 100% - 24px); }
+            main { width: min(980px, 100% - 24px); }
             #render-pane { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: 14px; }
             .render-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
             .render-controls > :first-child { grid-column: 1/-1; }
         }
-        #plan { color: var(--accent); font-weight: 550; text-underline-offset: 4px; white-space: nowrap; }
-        #plan:hover { text-decoration-thickness: 2px; }
-        #missions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
-            padding-block: 10px; border-bottom: 1px solid var(--line); color: var(--warning); }
-        #missions a { min-height: var(--tap); display: inline-flex; align-items: center;
-            border-radius: 9px; background: var(--soft); color: var(--accent); font-weight: 620;
-            padding: 8px 14px; text-underline-offset: 4px; }
-        .actions label { color: var(--muted); }
-        .actions select { color: var(--text); }
         fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
         #mode-report:empty, #catalogue:empty, #catalogue .diagnostics:empty { display: none; }
         #mode-report, .diagnostics { color: #ffd29a; overflow-wrap: anywhere; margin-block: 12px; }
-        #picture-state { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+        #picture-state { padding-inline: 4px; font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
         #picture-state.stale { color: #ffd29a; }
-        #mission-pane, #lab-pane { margin-bottom: 16px; }
         #lab-pane .controls { margin: 8px 0 0; }
+        #lab-title { outline: 0; }
+        #page-mode {
+            display: flex; margin: var(--gap) auto 0; border-color: transparent; background-color: transparent;
+            color: var(--muted); font-size: 13px; font-weight: 450; text-decoration: underline; text-underline-offset: 4px;
+        }
         #lab-pane .picker { flex: 1 1 180px; }
         #lab-pane button { align-self: end; }
         #catalogue { margin-top: 16px; overflow-wrap: anywhere; }
-        #catalogue h3 { font-size: 15px; color: var(--accent); }
         .table-wrap { overflow: auto; margin-block: 16px; }
         table { border-collapse: collapse; width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
         caption { text-align: left; font-size: 15px; font-weight: 650; padding-bottom: 6px; }
-        td, th { border-bottom: 1px solid var(--rule); padding: 8px; vertical-align: top; white-space: pre; }
+        td, th { border-bottom: 1px solid var(--line); padding: 8px; vertical-align: top; white-space: pre; }
         th { font-weight: 500; color: var(--muted); }
         td button { min-height: 32px; padding: 4px 10px; }
 
-        header, .actions { flex-wrap: wrap; }
-        header .actions { display: flex; align-items: center; gap: 8px; }
+        .actions { flex-wrap: wrap; }
         #libraries { flex-wrap: wrap; }
         #library-select { max-width: 35%; }
         #file-select { min-width: min(185px,100%); }
         #list-errors { color: #ffd29a; overflow-wrap: anywhere; }
         @media (max-width: 480px) {
-            #library-select { flex: 1 0 100%; max-width: 100%; }
+            /* The row above the scene menu also spans the full screen button. */
+            #library-select {
+                --row: calc(100% + var(--tap) + 8px);
+                flex: 1 0 var(--row); max-width: var(--row); margin-right: calc(-8px - var(--tap));
+            }
             #file-select { min-width: 0; }
+        }
+
+        /* Full screen. The picture is everything. The controls float over it
+           and fade, as they do on the mission page. */
+        .stage.full {
+            --bright: #f4f5f1; --quiet: #bac6ca; --mint: #a6efd6;
+            display: flex; flex-direction: column;
+            color: var(--bright); background: #11161d; font-variant-numeric: tabular-nums;
+        }
+        .stage.full > * { position: relative; z-index: 1; flex: none; margin: 0; }
+        .stage.full .viewport { position: absolute; inset: 0; z-index: 0; max-width: none !important; border-radius: 0; }
+        .stage.full .viewport canvas {
+            width: 100% !important; height: 100%; max-width: none; aspect-ratio: auto; object-fit: contain;
+            border-radius: 0; outline: 0;
+        }
+        /* Loading usually takes less time than this delay. */
+        .stage.full .viewport[aria-busy] canvas { opacity: .5; transition: opacity .2s .3s; }
+        .stage.full :is(#library-select, #lab-pane, #picture-state, #camera-help, #list-errors, #btn-reset-cam,
+            #selection-report, #gallery-retry, #scenario-retry) { display: none; }
+        .stage.full svg { width: 20px; height: 20px; stroke-width: 1.75; }
+        .stage.full :is(.cluster, .dock) :is(button, select) {
+            border-color: transparent; background-color: transparent; color: var(--bright); border-radius: 22px;
+        }
+        @media (hover: hover) {
+            .stage.full :is(.cluster, .dock) :is(button, select):enabled:hover { background-color: #ffffff24; }
+        }
+
+        .stage.full .stage-tools {
+            align-items: start; justify-content: space-between; margin-bottom: auto; pointer-events: none;
+            padding: var(--top) var(--right) 40px var(--left); background: linear-gradient(#080c0e8c, transparent);
+        }
+        .stage.full .stage-tools > * { pointer-events: auto; }
+        .stage.full .stage-tools > fieldset { flex: 0 1 auto; }
+        .stage.full #file-select {
+            field-sizing: content; max-width: min(100%, 420px); padding: 0 24px 0 4px; background-color: transparent;
+            background-position: right 4px center; border-color: transparent; color: var(--bright);
+            font-size: 16px; font-weight: 600; text-shadow: 0 1px 3px #000c;
+        }
+        .cluster { flex: none; }
+        .stage.full .cluster { display: flex; gap: 2px; border-radius: 24px; background: #0c1416a8; }
+        .stage.full #full-view { font-size: 13px; padding-top: 2px; }
+        .stage.full .live {
+            position: absolute; top: calc(var(--top) + 36px); left: calc(var(--left) + 5px); padding: 0;
+            font: 11px/1.5 system-ui, sans-serif; text-shadow: 0 1px 3px #000c;
+        }
+        .stage.full #frame-stats { color: inherit; opacity: .55; }
+
+        .stage.full .dock {
+            display: block; order: 2; pointer-events: none; background: linear-gradient(transparent, #080c0ec7 46%);
+            padding: 34px var(--right) var(--bottom) var(--left);
+        }
+        .stage.full .time-controls { margin: 0 auto; gap: 6px; max-width: 860px; }
+        .stage.full .time-controls > * { pointer-events: auto; }
+        .stage.full #btn-pause { width: 52px; height: 52px; border-radius: 50%; background-color: var(--mint); color: #0c2c21; }
+        .stage.full #btn-pause::before { width: 16px; height: 18px; }
+        .stage.full #btn-pause:is([aria-label="Play"])::before { translate: 1px; }
+        .stage.full #time-display { min-width: 6.5ch; font: 13px/1.45 system-ui, sans-serif; }
+        .stage.full #rate-select { field-sizing: content; padding-inline: 11px 22px; font-weight: 600; }
+        .stage.full .stepper { flex: none; }
+        .stage.full .stepper button { margin: 0; }
+        .stage.full #time-slider { appearance: none; min-width: 0; margin-left: 6px; height: var(--tap); background: transparent; touch-action: none; }
+        .stage.full #time-slider::-webkit-slider-runnable-track {
+            height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--mint) var(--at, 0%), #ffffff40 var(--at, 0%));
+        }
+        .stage.full #time-slider::-moz-range-track {
+            height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--mint) var(--at, 0%), #ffffff40 var(--at, 0%));
+        }
+        .stage.full #time-slider::-webkit-slider-thumb {
+            appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%;
+            background: var(--bright); box-shadow: 0 1px 5px #0009;
+        }
+        .stage.full #time-slider::-moz-range-thumb {
+            width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--bright); box-shadow: 0 1px 5px #0009;
+        }
+
+        .stage.full #full-settings {
+            position: absolute; z-index: 3; top: calc(var(--top) + 52px); right: var(--right); width: min(296px, 100% - 24px);
+            max-height: calc(100% - var(--top) - 62px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+            display: grid; gap: 12px; padding: 14px; border: 1px solid #2f3b41; border-radius: 14px;
+            background: #141d21f7; box-shadow: 0 14px 40px #000a;
+        }
+        #full-settings .zoom { display: flex; align-items: center; gap: 6px; }
+        #full-settings output { flex: 1; text-align: center; }
+        #full-settings .picker select { font-size: max(14px, 1em); }
+        #full-settings :is(#transition, #prepare-shader) { margin: 0; }
+        #full-settings #display-info { font-size: 12px; color: var(--quiet); }
+
+        .stage.full :is(#mode-report, #flash-warning, #page-problem) {
+            align-self: center; max-width: min(560px, 100% - 24px); margin-top: 8px;
+        }
+        @media (max-width: 560px) {
+            /* A phone held upright. The slider has its own row above the buttons. */
+            .stage.full .time-controls {
+                display: grid; grid-template-columns: 1fr auto auto auto 1fr; gap: 0 clamp(4px, (100vw - 304px) / 4, 20px);
+            }
+            .stage.full #time-slider { grid-area: 1 / 1 / 2 / 6; width: calc(100% - 66px); margin: 0; }
+            .stage.full #time-display { grid-area: 1 / 5; justify-self: end; }
+            .stage.full .stepper { display: contents; }
+            .stage.full #full-restart { order: 1; }
+            .stage.full #previous { order: 2; }
+            .stage.full #btn-pause { order: 3; }
+            .stage.full #next { order: 4; }
+            .stage.full #rate-select { order: 5; justify-self: end; }
+        }
+        @media (max-height: 460px) {
+            .stage.full .stage-tools { padding-bottom: 26px; }
+            .stage.full .dock { padding-top: 22px; }
+            .stage.full #full-settings { grid-template-columns: 1fr 1fr; width: min(400px, 100% - 24px); }
+            #full-settings > :not(.picker) { grid-column: 1 / -1; }
         }
     </style>
 </head>
 <body data-zoom-gallery data-auto-backend>
     <header>
-        <div class="brand">
-            <svg class="mark" viewBox="0 0 36 36" width="32" height="32" fill="currentColor" stroke="none" aria-hidden="true">
-                <path d="m2 13 5-3 5 3-5 3zm11-7 5-3 5 3-5 3zm11 10 5-3 5 3-5 3z"/>
-                <path d="M2 15l4 2.4V31l-4-2.5zm11-7 4 2.4V33l-4-2.5zm11 10 4 2.4V31l-4-2.5z" opacity=".55"/>
-                <path d="M8 17.4l4-2.4v13.5L8 31zm11-7L23 8v22.5L19 33zm11 10 4-2.4v10.5L30 31z"/>
-            </svg>
-            Towers
-            <h1>Shader gallery</h1>
-        </div>
-        <div class="actions">
-            <a id="plan" href="./mission.html?plan=crossing" hidden>Plan a battle</a>
-            <label for="page-mode">View</label>
-            <select id="page-mode" disabled>
-                <option value="editor">Editor</option>
-                <option value="mission">Mission</option>
-                <option value="lab">Catalogue lab</option>
-            </select>
-        <button id="quick-zoom" title="Open Mandelbrot" aria-label="Open Mandelbrot">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0-7-9-7-12-1a4 4 0 1 0 0 6c3 6 12 6 12-1l-2-2z"/><circle cx="11" cy="4" r="2"/><circle cx="11" cy="20" r="2"/></svg>
-            <span>Mandelbrot</span>
-        </button>
-        <button id="open-editor" aria-controls="editor-pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg> Edit RON</button>
-        </div>
+        <b><svg class="mark" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path d="M2 11l8-4v18l-8 4zM12 6l8-4v23l-8 4zM22 13l8-4v16l-8 4z"/>
+        </svg>Towers</b>
+        <nav aria-label="Pages">
+            <a href="#" aria-current="page">Gallery</a>
+            <a href="./mission.html">Missions</a>
+        </nav>
     </header>
-    <nav id="missions" aria-label="Play a battle" hidden></nav>
     <main>
         <div id="render-pane">
             <section class="stage" aria-label="Preview">
+                <div class="stage-tools floats">
                 <fieldset id="libraries" class="view-tools">
                     <select id="library-select" aria-label="Library" aria-describedby="gallery-error scenario-error" disabled>
                         <option value="gallery">Gallery</option>
@@ -387,10 +447,8 @@
                         <button id="next" title="Next scene" aria-label="Next scene" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
                     </div>
                 </fieldset>
-                <fieldset id="mission-pane" hidden disabled>
-                    <label class="picker">Mission visual<select id="mission-visual"></select></label>
-                </fieldset>
-                <fieldset id="lab-pane" hidden disabled>
+                <fieldset id="lab-pane" aria-labelledby="lab-title" hidden disabled>
+                    <div class="subhead"><h2 id="lab-title" tabindex="-1">Catalogue lab</h2><button id="lab-close">Close</button></div>
                     <div class="controls">
                         <label class="picker">Source<select id="lab-source"></select></label>
                         <button id="lab-add">Add catalogue</button>
@@ -407,14 +465,22 @@
                     </div>
                     <p class="tip">Dropping a catalogue keeps its instances. Replacing it builds a new generation. Leaving the lab clears this visit.</p>
                 </fieldset>
-                <div id="mode-report" role="status"></div>
+                <div class="cluster" role="group" aria-label="View">
+                    <button id="full-view" class="icon floating" hidden></button>
+                    <button id="full-gear" class="icon floating" title="Settings" aria-label="Settings" aria-expanded="false" aria-controls="full-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6m5 0h7M3 17h9m5 0h4"/><circle cx="11.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></button>
+                    <button id="full-screen" class="icon" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="grow" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="shrink" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+                </div>
+                </div>
+                <div id="mode-report" class="floats" role="status"></div>
 
                 <div id="list-errors" role="alert"></div>
                 <div class="viewport">
                     <canvas id="gpu" width="600" height="600" aria-label="Live visual render" aria-describedby="camera-help"></canvas>
                 </div>
-                <div id="flash-warning" role="note" aria-live="polite"></div>
+                <div id="flash-warning" class="floats" role="note" aria-live="polite"></div>
+                <div class="dock floats">
                 <div class="time-controls">
+                    <button id="full-restart" class="icon floating" title="Restart (R)" aria-label="Restart the scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 4 14"/></svg></button>
                     <button id="btn-pause" class="icon accent" aria-label="Pause" title="Pause or play">⏸︎</button>
                     <input type="range" id="time-slider" min="0" max="10" step="0.001" value="0" aria-label="Time in seconds">
                     <span id="time-display">0.00s</span>
@@ -427,12 +493,33 @@
                     </select>
                     <button id="btn-reset-cam" class="icon" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V4m0 6h6M4 9a8.5 8.5 0 1 1 0 7"/></svg></button>
                 </div>
-                <div class="live">
+                </div>
+                <div id="full-settings" role="group" aria-label="Settings" hidden>
+                    <div class="zoom">
+                        <button id="full-wider" class="icon" title="Zoom out (−)" aria-label="Zoom out">−</button>
+                        <output id="full-zoom">100%</output>
+                        <button id="full-closer" class="icon" title="Zoom in (+)" aria-label="Zoom in">+</button>
+                    </div>
+                    <label class="picker">Resolution
+                        <select id="full-resolution" aria-label="Full screen resolution" autocomplete="off">
+                            <option value="1" selected>Native</option>
+                            <option value="0.5">Half</option>
+                            <option value="0.25">Quarter</option>
+                            <option value="hd">HD</option>
+                            <option value="1440">QHD</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="live floats">
                     <span id="display-info">Starting renderer…</span>
                     <span id="frame-stats"></span>
                 </div>
                 <div id="picture-state" class="stale">Picture pending</div>
                 <p id="camera-help">Drag to pan · Scroll or pinch to zoom</p>
+                <fieldset id="shortcuts" aria-label="Shortcuts">
+                    <button id="quick-zoom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6m-3-3h6"/></svg>Mandelbrot</button>
+                    <button id="open-editor" aria-controls="editor-pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg>Edit RON</button>
+                </fieldset>
                 <div id="transition" role="status"></div>
                 <button id="prepare-shader" hidden></button>
                 <div id="page-problem" role="alert"></div>
@@ -582,41 +669,16 @@
                 <label for="id-select">Visual ID</label>
                 <select id="id-select" autocomplete="off"></select>
             </div>
-            <div id="editor-container">
-                <div id="line-numbers" aria-hidden="true">
-                    <div id="line-error-highlight"></div>
-                    <pre id="line-numbers-text"></pre>
-                </div>
-                <textarea id="ron-input" aria-label="RON source" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" wrap="off"></textarea>
-            </div>
-            <div id="warnings" aria-live="polite"></div>
-            <div class="controls">
-                <button class="accent" id="btn-compile" title="Ctrl+Enter">Compile</button>
-                <button id="btn-load">Load file</button>
-                <input type="file" id="file-input" accept=".ron" hidden>
-                <button id="btn-save" title="Ctrl+S">Save RON</button>
-                <button id="back">Back to scene</button>
-            </div>
-            <p class="shortcuts"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to compile · <kbd>Ctrl</kbd> + <kbd>S</kbd> to save</p>
+            <div id="ron-editor"><button id="back">Back to scene</button></div>
             </fieldset>
         </details>
+        <button id="page-mode" disabled>Catalogue lab</button>
     </main>
 
     <script type="module">
-        // Discovery does not wait for a renderer or an opening scene.
-        const missionMenu = './mission_plans.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
-        if (missionMenu) {
-            const links = document.getElementById('missions');
-            import(missionMenu).then(({choices,planLink}) => {
-                for (const choice of choices) {
-                    if (choice.key !== 'crossing') links.append(planLink(choice));
-                }
-                links.hidden = !links.childElementCount;
-            }).catch(error => {
-                links.textContent = 'Cannot load battle choices. ' + error;
-                links.hidden = false;
-            });
-        }
+        import { createFullScreen, watchPixels } from './full_screen.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+        import { gestures } from './gestures.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+        import { createRonEditor, messageRows } from './ron_editor.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
 
         // ── Application state ───────────────────────────────────────
 
@@ -645,8 +707,13 @@
         let switching = false;
         let firstDraw = false;
         let preview = null;
+        // The width and height of the backing store. The page shows a square.
         let desiredPixels = 0;
+        let desiredHeight = 0;
         let configuredPixels = null;
+        let configuredHeight = null;
+        // The screen's own pixels while the picture covers it.
+        let screenPixels = null;
         let openingPreview = false;
         let suspension = null;
         let playStartTime = null;
@@ -654,14 +721,10 @@
         let isPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let pausedTime = 0.0;
         let timeRate = 1.0;
-        let lastLineCount = -1;
-        let lastErrorLine = null;
 
-        const textarea = document.getElementById('ron-input');
         const modInput = document.getElementById('mod-input');
         let canvas = document.getElementById('gpu');
         const viewport = canvas.parentElement;
-        const warningsEl = document.getElementById('warnings');
         const selectionReport = document.getElementById('selection-report');
         const pageProblem = document.getElementById('page-problem');
         const flashWarningEl = document.getElementById('flash-warning');
@@ -678,10 +741,12 @@
         const fileSelect = document.getElementById('file-select');
         const librarySelect = control('library-select');
         const idSelect = document.getElementById('id-select');
-        const lineNumsEl = document.getElementById('line-numbers');
-        const lineNumsText = document.getElementById('line-numbers-text');
-        const lineErrorHighlight = document.getElementById('line-error-highlight');
-        const editorContainer = document.getElementById('editor-container');
+        const ronEditor = createRonEditor(control('ron-editor'), {
+            active: () => view === 'editor',
+            compile: compileNow, changed: draftChanged, load: readScene,
+            open: openSource, source: currentSource,
+        });
+        const {textarea, messages:warningsEl} = ronEditor;
 
         const FALLBACK_RON = `// Example: a simple animated visual
 // Load a .ron file or edit this directly, then press Ctrl+Enter
@@ -707,7 +772,7 @@ Visual(
     ],
 )`;
 
-        // ── Helpers & O(1)-DOM line-number gutter ──────────────────
+        // ── Helpers ───────────────────────────────────────────────
 
         function problem(message) {
             pageProblem.textContent = message;
@@ -718,101 +783,9 @@ Visual(
             flashWarningEl.textContent = flashWarning ? `Note: ${flashWarning}` : '';
         }
 
-        function countLines(text) {
-            let count = 1;
-            let pos = 0;
-            while ((pos = text.indexOf('\n', pos)) !== -1) {
-                count++;
-                pos++;
-            }
-            return count;
-        }
-
-        function updateLineNumbers(errorLine = null) {
-            if (!editor.open) return;
-            const count = countLines(textarea.value);
-            if (count === lastLineCount && errorLine === lastErrorLine) {
-                lineNumsEl.scrollTop = textarea.scrollTop;
-                return;
-            }
-            if (count !== lastLineCount) {
-                let text = '';
-                for (let i = 1; i <= count; i++) {
-                    text += (i === 1 ? '' : '\n') + i;
-                }
-                lineNumsText.textContent = text;
-                const digits = Math.max(2, String(count).length);
-                lineNumsEl.style.minWidth = `${digits + 2}ch`;
-                lastLineCount = count;
-            }
-            lastErrorLine = errorLine;
-            editorContainer.classList.toggle('has-error', errorLine !== null);
-            if (errorLine !== null && errorLine >= 1 && errorLine <= count) {
-                const lh = parseFloat(getComputedStyle(textarea).lineHeight) || 18.2;
-                const padTop = parseFloat(getComputedStyle(textarea).paddingTop) || 12;
-                lineErrorHighlight.style.top = `${padTop + (errorLine - 1) * lh}px`;
-                lineErrorHighlight.style.height = `${lh}px`;
-                lineErrorHighlight.style.display = 'block';
-            } else {
-                lineErrorHighlight.style.display = 'none';
-            }
-            lineNumsEl.scrollTop = textarea.scrollTop;
-        }
-
-        textarea.addEventListener('scroll', () => {
-            if (editor.open) lineNumsEl.scrollTop = textarea.scrollTop;
-        });
-
-        function goToError(line, col) {
-            editor.open = true;
-            showSource();
-            // The catalogue counts Unicode scalars. Textarea offsets count
-            // UTF-16 code units and the browser has already normalized LF.
-            const lines = textarea.value.split('\n');
-            if (line < 1 || line > lines.length) return;
-            let offset = 0;
-            for (let i = 0; i < line - 1; i++) offset += lines[i].length + 1;
-            let column = 1;
-            for (const character of lines[line - 1]) {
-                if (column++ === col) break;
-                offset += character.length;
-            }
-            textarea.focus();
-            textarea.setSelectionRange(offset, offset);
-            const height = parseFloat(getComputedStyle(textarea).lineHeight) || 18.2;
-            textarea.scrollTop = Math.max(0, (line - 5) * height);
-        }
-
         function displayReport(panel, result) {
-            panel.replaceChildren();
-            const draft = panel === warningsEl;
-            const rows = [...result.diagnostics];
-            if (result.problem) rows.push(result.problem);
-            if (!draft && rows.length) panel.append('Accepted selection');
-            let firstError = null;
-            for (const d of rows) {
-                const row = document.createElement('div');
-                row.className = 'warn-line';
-                if (d.severity === 'error') row.classList.add('is-error');
-                const located = d.line !== null && d.column !== null;
-                const position = located ? `Line ${d.line}, Col ${d.column}: ` : '';
-                const place = d.place ? `${d.place}: ` : '';
-                row.textContent = `${position}${place}${d.severity}: ${d.message}`;
-                if (draft && located) {
-                    if (d.severity === 'error') firstError ??= d.line;
-                    row.dataset.line = d.line;
-                    row.dataset.col = d.column;
-                    row.classList.add('clickable');
-                    row.addEventListener('click', () => {
-                        if (row.isConnected) goToError(d.line, d.column);
-                    });
-                }
-                panel.append(row);
-            }
-            if (result.omitted !== '0') {
-                panel.append(`${result.omitted} of ${result.total} diagnostics omitted`);
-            }
-            if (draft) updateLineNumbers(firstError);
+            const rows = messageRows(result);
+            panel.replaceChildren(...(rows.length ? ['Accepted selection', ...rows] : []));
         }
 
         // ── Submissions and retained selection ────────────────────
@@ -842,10 +815,8 @@ Visual(
             if (entryIntent) entryIntent.requestedId = null;
             if (entryIntent) entryIntent.library = false;
             warningsEl.replaceChildren();
-            updateLineNumbers();
             scheduleOffer();
         }
-        textarea.addEventListener('input', draftChanged);
 
         function modChanged() {
             if (view !== 'editor') return;
@@ -879,10 +850,19 @@ Visual(
 
         function showSource() {
             if (pendingEditor !== null) {
-                textarea.value = pendingEditor;
+                ronEditor.setFiles([{text: pendingEditor}]);
                 pendingEditor = null;
             }
-            updateLineNumbers();
+            ronEditor.updateLineNumbers();
+        }
+
+        function openSource() {
+            editor.open = true;
+            showSource();
+        }
+
+        function currentSource() {
+            return {path: currentPath, text: pendingEditor ?? textarea.value};
         }
 
         function populateVisuals(ids, shown) {
@@ -902,6 +882,12 @@ Visual(
 
         function cameraIntentJson(intent) {
             if (!intent || intent.cameraIntent === 'keep') return '"keep"';
+            if (intent.cameraIntent === 'reset' && screenPixels) {
+                // Without a frame, one unit fills one pixel. Those are tiny on
+                // a whole screen, so show the part that the page would show.
+                const {size} = backingSize('1');
+                return JSON.stringify({fit: {center: [0, 0], width: size, height: size}});
+            }
             if (intent.cameraIntent === 'reset') return '"reset"';
             return JSON.stringify({ fit: intent.cameraIntent });
         }
@@ -928,7 +914,7 @@ Visual(
                     library ? preview.open_scene(submittedText, submittedMod, submittedPath, requestedId, camJson)
                             : preview.edit_text(submittedText, submittedMod, submittedPath, requestedId, camJson)
                 );
-                displayReport(warningsEl, result);
+                ronEditor.report(result);
                 if (result.outcome === 'refreshed') {
                     renderDirty = true;
                     accepted = true;
@@ -1073,6 +1059,9 @@ Visual(
                     return;
                 }
             }
+            // The scene can resize the canvas. Where a cancelled link still
+            // blocks it, wait here so that the page keeps answering.
+            while (eligible() && live?.holding()) await new Promise(resolve => setTimeout(resolve, 50));
             if (!eligible()) return;
             const intent = key.startsWith('gallery:')
                 ? {
@@ -1369,9 +1358,9 @@ Visual(
         }
 
 
-        const bindings = new URL('./demos-pkg/towers_demos.js?v=eb33656d470555ea6da72bf8ed3fc1482e6397ecbbfbbcb878cc02fa139d2153', import.meta.url);
-        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=eb33656d470555ea6da72bf8ed3fc1482e6397ecbbfbbcb878cc02fa139d2153', import.meta.url);
-        const workerURL = new URL('./visual_worker.js?v=0adb824c4f24451ffa6540f7e1b6612af44bf1736e4a35933067c9a3c1a400a6', import.meta.url);
+        const bindings = new URL('./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0', import.meta.url);
+        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0', import.meta.url);
+        const workerURL = new URL('./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0', import.meta.url);
         let binary, live, overlay, replacing;
         let sceneChange = null;
 
@@ -1449,7 +1438,7 @@ Visual(
                 base:preview, bindings:bindings.href, binary,
                 available:()=>!!(window.Worker && canvas.transferControlToOffscreen),
                 allowBackground:()=>background.checked,
-                open(size) {
+                open(width, height) {
                     if (!window.Worker || !canvas.transferControlToOffscreen)
                         throw Error('Background rendering unavailable');
                     overlay?.remove();
@@ -1457,7 +1446,8 @@ Visual(
                     overlay.className = 'accelerated';
                     overlay.setAttribute('aria-hidden', 'true');
                     overlay.style.visibility = 'hidden';
-                    overlay.width = overlay.height = size;
+                    overlay.width = width;
+                    overlay.height = height;
                     canvas.after(overlay);
                     const surface = overlay.transferControlToOffscreen();
                     const worker = new Worker(workerURL, {type:'module',name:'Towers shaders'});
@@ -1465,7 +1455,10 @@ Visual(
                 },
                 reveal(visible, frozen) {
                     if (overlay && (visible || !replacing)) overlay.style.visibility = visible ? 'visible' : 'hidden';
-                    if (visible) replacing = null;
+                    if (visible) {
+                        replacing = null;
+                        overlay.style.transform = '';
+                    }
                     ranked = null;
                     nextStatus = 0;
                     // The worker has already drawn the paused pose. Retain
@@ -1527,7 +1520,7 @@ Visual(
             // Live selections always take the primary interpreter path first.
             preview.set_compiled(false);
             live.select({mode:mode.value, source, previousTicket, slots:committedSlots, kib:committedKiB,
-                size:desiredPixels, profile:currentSettings, native:state.arithmetic === 'Standard',
+                size:desiredPixels, height:desiredHeight, profile:currentSettings, native:state.arithmetic === 'Standard',
                 measure:state.measurement});
         }
 
@@ -1542,7 +1535,7 @@ Visual(
                 // Wasm download or shader pack is needed by the worker.
                 let api;
                 [api, {createLiveRenderer}, renderer, binary] = await Promise.all([
-                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c'),
+                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838'),
                     fetch(wasmURL).then(response => {
                         if (!response.ok) throw Error('Wasm HTTP ' + response.status);
                         return response.headers.get('Content-Type')?.startsWith('application/wasm')
@@ -1552,8 +1545,6 @@ Visual(
                 ]);
                 initializeSettings(renderer);
                 ({default:init, VisualPreview} = api);
-                document.getElementById('plan').hidden = !['prepare_plan', 'check_plan', 'play_plan']
-                    .every(name => typeof api[name] === 'function');
                 const wasm = await init({module_or_path:binary});
                 const required = ['set_compiled', 'set_hybrid', 'set_hybrid_source_kib', 'rank_again', 'hybrid_ranking', 'set_native', 'set_grouped', 'set_measurement', 'render_status',
                     'render_busy', 'render_can_submit', 'set_interpreter', 'live_inputs', 'enter_mode', 'mode_command',
@@ -1572,7 +1563,6 @@ Visual(
             const libraries = await Promise.all([loadGalleryManifest(), loadScenarios()]);
             installLibraries(libraries);
             librarySelect.value = 'gallery';
-            pageMode.value = 'editor';
             listFiles();
             resolution.value = '1';
             arithmetic.value = 'Standard';
@@ -1582,6 +1572,7 @@ Visual(
             try {
                 resizeCanvas();
                 configuredPixels = desiredPixels;
+                configuredHeight = desiredHeight;
                 openingPreview = true;
                 try {
                     const policy = await renderer.backendPolicy(navigator.gpu, location.search,
@@ -1743,8 +1734,9 @@ Visual(
         function syncSelectors(state) {
             if (live) updatePrepareLabel();
             displayInfo.textContent = state.backend + '  ·  ' + canvas.width + ' × ' + canvas.height;
-            frameStats.textContent = stopped ? 'Stopped' : isPaused ? 'Paused' :
-                Number.isFinite(state.fps) ? state.fps.toFixed(1) + ' fps' : '';
+            const fps = state.fps ?? (screenPixels ? pace?.fps : NaN);
+            frameStats.textContent = stopped ? 'Stopped' : isPaused ? (screenPixels ? '' : 'Paused') :
+                Number.isFinite(fps) ? fps.toFixed(screenPixels && fps >= 10 ? 0 : 1) + ' fps' : '';
             statusEl.textContent = state.error ? 'Check frame details' :
                 state.stage === 'verified' ? 'Verified' : state.stage;
             if (state.kind === 'Diagnostic') mode.value = 'Interpreter';
@@ -2123,7 +2115,7 @@ Visual(
 
         function renderLoop(timestamp) {
             try {
-                const allowed = !document.hidden && pollDrawing(timestamp);
+                const allowed = !document.hidden && pollDrawing(timestamp) && !live?.holding();
                 // One frame observes a fully idle boundary. Live work uses
                 // available capacity, including while an earlier draw verifies.
                 if (allowed && desiredPixels &&
@@ -2314,52 +2306,8 @@ Visual(
         window.addEventListener('unhandledrejection', e => problem('Internal error — ' + e.reason));
         fileSelect.addEventListener('change', onFileChange);
         idSelect.addEventListener('change', chooseVisual);
-        document.getElementById('btn-compile').addEventListener('click', compileNow);
 
-        function saveRon() {
-            if (view !== 'editor') return;
-            const active = activeEntryKey ? entries.get(activeEntryKey) : null;
-            const defaultName = active ? active.path : (currentPath || 'visual.ron');
-            const filename = prompt('Save as:', defaultName);
-            if (!filename) return;
-            const text = pendingEditor ?? textarea.value;
-            const blob = new Blob([text], { type: 'text/plain' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = filename.endsWith('.ron') ? filename : filename + '.ron';
-            a.click();
-            URL.revokeObjectURL(a.href);
-        }
-
-        document.getElementById('btn-save').addEventListener('click', saveRon);
-
-        document.getElementById('btn-reset-cam').addEventListener('click', () => {
-            renderDirty = true;
-            if (preview) preview.reset_camera();
-        });
-
-        window.addEventListener('keydown', (e) => {
-            if (view !== 'editor') return;
-            if (e.ctrlKey && e.key === 's') {
-                e.preventDefault();
-                saveRon();
-            }
-        });
-
-        textarea.addEventListener('keydown', (e) => {
-            if (view !== 'editor') return;
-            if (e.ctrlKey && e.key === 'Enter') {
-                e.preventDefault();
-                compileNow();
-            }
-            if (e.key === 'Tab' && e.ctrlKey && !e.shiftKey) {
-                e.preventDefault();
-                const start = textarea.selectionStart;
-                textarea.value = textarea.value.substring(0, start) + '    ' + textarea.value.substring(textarea.selectionEnd);
-                textarea.selectionStart = textarea.selectionEnd = start + 4;
-                draftChanged();
-            }
-        });
+        document.getElementById('btn-reset-cam').addEventListener('click', resetView);
 
         modInput.addEventListener('keydown', (e) => {
             if (view !== 'editor') return;
@@ -2371,16 +2319,7 @@ Visual(
 
         // ── Load File button ──────────────────────────────────────
 
-        document.getElementById('btn-load').addEventListener('click', () => {
-            if (view !== 'editor') return;
-            document.getElementById('file-input').click();
-        });
-
-        document.getElementById('file-input').addEventListener('change', event => {
-            if (view !== 'editor') return;
-            const file = event.target.files[0];
-            if (!file) return;
-            event.target.value = '';
+        function readScene(file) {
             const current = beginIntent();
             const owner = visit;
             pendingRead = file.name;
@@ -2415,124 +2354,72 @@ Visual(
                 if (unoffered !== null) scheduleOffer();
             };
             reader.readAsText(file);
-        });
+        }
 
         // ── Pan & Zoom ──────────────────────────────────────────
 
-        let isDragging = false;
-        let lastMouseX = 0;
-        let lastMouseY = 0;
-
-        viewport.addEventListener('wheel', (e) => {
-            e.preventDefault();
+        function resetView() {
+            renderDirty = true;
             if (!preview) return;
-            const factor = e.deltaY < 0 ? 1.15 : 0.87;
-            const rect = canvas.getBoundingClientRect();
-            if (rect.width === 0 || rect.height === 0) return;
-            const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
-            const sy = (e.clientY - rect.top) * (canvas.height / rect.height);
-            renderDirty = true;
-            preview.zoom_at(factor, sx, sy);
-        }, { passive: false });
-
-        viewport.addEventListener('mousedown', (e) => {
-            isDragging = true;
-            lastMouseX = e.clientX;
-            lastMouseY = e.clientY;
-            canvas.style.cursor = 'grabbing';
-        });
-
-        window.addEventListener('mousemove', (e) => {
-            if (!isDragging || !preview) return;
-            const rect = canvas.getBoundingClientRect();
-            if (rect.width === 0 || rect.height === 0) return;
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            const dx = -(e.clientX - lastMouseX) * scaleX;
-            const dy = -(e.clientY - lastMouseY) * scaleY;
-            renderDirty = true;
-            preview.pan(dx, dy);
-            lastMouseX = e.clientX;
-            lastMouseY = e.clientY;
-        });
-
-        window.addEventListener('mouseup', () => {
-            isDragging = false;
-            canvas.style.cursor = 'grab';
-        });
-
-        viewport.addEventListener('dblclick', () => {
-            renderDirty = true;
-            if (preview) preview.reset_camera();
-        });
-
-        canvas.style.cursor = 'grab';
-
-        // ── Pan & Zoom (touch) ──────────────────────────────────
-        let lastTouchX = 0;
-        let lastTouchY = 0;
-        let lastPinchDist = 0;
-        let touching = false;
-
-        viewport.addEventListener('touchstart', (e) => {
-            touching = true;
-            e.preventDefault();
-            if (e.touches.length === 1) {
-                lastTouchX = e.touches[0].clientX;
-                lastTouchY = e.touches[0].clientY;
-            } else if (e.touches.length === 2) {
-                const dx = e.touches[0].clientX - e.touches[1].clientX;
-                const dy = e.touches[0].clientY - e.touches[1].clientY;
-                lastPinchDist = Math.hypot(dx, dy);
-            }
-        }, { passive: false });
-
-        viewport.addEventListener('touchmove', (e) => {
-            if (!touching) return;
-            e.preventDefault();
-            if (!preview) return;
-            const rect = canvas.getBoundingClientRect();
-            if (rect.width === 0 || rect.height === 0) return;
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-
-            if (e.touches.length === 1) {
-                const dx = -(e.touches[0].clientX - lastTouchX) * scaleX;
-                const dy = -(e.touches[0].clientY - lastTouchY) * scaleY;
-                renderDirty = true;
-                preview.pan(dx, dy);
-                lastTouchX = e.touches[0].clientX;
-                lastTouchY = e.touches[0].clientY;
-            } else if (e.touches.length === 2) {
-                const dx = e.touches[0].clientX - e.touches[1].clientX;
-                const dy = e.touches[0].clientY - e.touches[1].clientY;
-                const dist = Math.hypot(dx, dy);
-                if (lastPinchDist > 0) {
-                    const factor = dist / lastPinchDist;
-                    const cx = ((e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left) * scaleX;
-                    const cy = ((e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top) * scaleY;
-                    renderDirty = true;
-                    preview.zoom_at(factor, cx, cy);
-                }
-                lastPinchDist = dist;
-            }
-        }, { passive: false });
-
-        function rebaseTouch(e) {
-            if (!e.touches.length) touching = false;
-            lastPinchDist = 0;
-            if (e.touches.length === 1) {
-                lastTouchX = e.touches[0].clientX;
-                lastTouchY = e.touches[0].clientY;
-            }
+            preview.reset_camera();
+            // Opened on the page without a frame. See cameraIntentJson.
+            if (!screenPixels || view !== 'editor' || entries.get(activeEntryKey)?.camera) return;
+            zoomView(1 / zoomLevel());
         }
-        viewport.addEventListener('touchend', rebaseTouch);
-        viewport.addEventListener('touchcancel', rebaseTouch);
+
+        function zoomView(factor, x = canvas.width / 2, y = canvas.height / 2) {
+            renderDirty = true;
+            preview?.zoom_at(factor, x, y);
+        }
+        // One shows the whole frame.
+        function zoomLevel() {
+            const [, , zoom] = JSON.parse(preview.live_inputs()).camera;
+            return zoom / fitZoom();
+        }
+
+        // The camera in the form that gestures.mjs moves: a scale, and the place in
+        // the scene at the middle of the picture. The limits are the preview's.
+        function lens(zoom, x, y) {
+            const {width, height} = canvas;
+            return {
+                pose: [zoom, x, y],
+                pan: (u, v) => lens(zoom, x + u * width / zoom, y + v * height / zoom),
+                zoom(next, u, v, toU = u, toV = v) {
+                    next = Math.min(1024, Math.max(.01, next));
+                    return lens(next, x + ((u - .5) / zoom - (toU - .5) / next) * width,
+                        y + ((v - .5) / zoom - (toV - .5) / next) * height);
+                },
+            };
+        }
+        let closing = false;    // This press closes the settings and does nothing else.
+        gestures(canvas, {
+            camera() {
+                const [x, y, zoom] = JSON.parse(preview.live_inputs()).camera;
+                return lens(zoom, x, y);
+            },
+            move({pose: [zoom, x, y]}) {
+                renderDirty = true;
+                preview.set_camera(x, y, zoom);
+            },
+            viewport: () => canvas.getBoundingClientRect(),
+            enabled: () => Boolean(preview && canvas.width),
+            press() {
+                closing = !fullSettings.hidden;
+                showSettings(false);
+                // The picture takes no focus of its own, so drop a menu's.
+                if (fullScreen.active) document.activeElement?.blur();
+            },
+            tap(event, count) {
+                if (count === 2) fullScreen.active ? switchView(event) : resetView();
+                else if (!closing && !fullScreen.woke) fullScreen.rest();
+            },
+        });
 
         // ── Dynamic canvas resize ───────────────────────────────
         function resizeCanvas() {
-            const {size, pixels} = backingSize(resolution.value);
+            const {size, pixels, height = pixels} = backingSize(screenPixels ? fullResolution.value : resolution.value);
             desiredPixels = pixels;
+            desiredHeight = height;
             canvas.style.width = size + 'px';
             // The pending constructor owns the initial backing store.
             if (openingPreview) return;
@@ -2560,30 +2447,58 @@ Visual(
                 suspension = null;
                 // Even assigning the current size clears the backing store.
                 if (canvas.width !== pixels) canvas.width = pixels;
-                if (canvas.height !== pixels) canvas.height = pixels;
+                if (canvas.height !== height) canvas.height = height;
             }
             // Attribute writes and the requested renderer size can diverge.
             // In particular, always reconfigure after zero, even to the old size.
-            if (preview && configuredPixels !== pixels) {
+            if (preview && (configuredPixels !== pixels || configuredHeight !== height)) {
                 configuredPixels = pixels;
+                configuredHeight = height;
                 renderDirty = true;
-                preview.resize(pixels, pixels);
+                preview.resize(pixels, height);
                 if (live && !stopped && !switching) restartLive();
                 if (!pixels) freezeClock();
             }
         }
+        // The zoom that fits the scene's own frame, up to a factor that is the
+        // same for every shape. A scene without a frame counts as square.
+        // A resize keeps the centre and the zoom relative to this fit.
+        function fitScale(width, height) {
+            const frame = view === 'editor' && entries.get(activeEntryKey)?.camera;
+            const aspect = frame ? frame.width / frame.height : 1;
+            return aspect < 1 ? Math.min(width / aspect, height) : Math.min(width, height * aspect);
+        }
+        function fitZoom() {
+            const frame = view === 'editor' && entries.get(activeEntryKey)?.camera;
+            const extent = frame ? Math.max(frame.width, frame.height) : backingSize('1').size;
+            return fitScale(canvas.width, canvas.height) / extent;
+        }
         function backingSize(scale) {
             const size = Math.max(0, Math.min(window.innerWidth - 16, 600));
             const fixed = scale === 'hd' ? 1080 : scale === '1440' ? 1440 : 0;
+            if (screenPixels) {
+                // On the whole screen a fixed size gives the shorter side.
+                const share = fixed ? fixed / Math.min(...screenPixels) : Number(scale);
+                const [pixels, height] = screenPixels.map(n => Math.max(1, Math.round(n * share)));
+                return {size, pixels, height};
+            }
             const pixels = size ? (fixed || Math.round(size * Number(scale))) : 0;
             return {size, pixels};
         }
+        let heldResize;
         function resizeKeepingView() {
+            clearTimeout(heldResize);
+            if (live?.holding()) {
+                heldResize = setTimeout(resizeKeepingView, 100);
+                return;
+            }
             const before = canvas.width;
+            const beforeHeight = canvas.height;
             resizeCanvas();
-            if (preview && before && canvas.width && before !== canvas.width && !JSON.parse(preview.render_status()).followsFrame) {
-                const mid = canvas.width / 2;
-                preview.zoom_at(canvas.width / before, mid, mid);
+            const {width, height} = canvas;
+            if (preview && before && width && (before !== width || beforeHeight !== height) &&
+                !JSON.parse(preview.render_status()).followsFrame) {
+                preview.zoom_at(fitScale(width, height) / fitScale(before, beforeHeight), width / 2, height / 2);
             }
         }
         resizeCanvas();
@@ -2660,9 +2575,10 @@ Visual(
 
         function showView() {
             const editing = view === 'editor';
+            pageMode.textContent = editing ? 'Catalogue lab' : 'Close the catalogue lab';
             for (const [id, active] of [['libraries', editing], ['editor-controls', editing],
-                ['fields-panel', editing], ['open-editor', editing],
-                ['lab-pane', view === 'lab'], ['mission-pane', view === 'mission']]) {
+                ['fields-panel', editing], ['shortcuts', editing],
+                ['lab-pane', !editing]]) {
                 const element = control(id);
                 element.hidden = element.disabled = !active;
             }
@@ -2673,9 +2589,7 @@ Visual(
         }
 
         function endGestures() {
-            touching = isDragging = pressing = false;
-            lastPinchDist = 0;
-            canvas.style.cursor = 'grab';
+            pressing = false;
             if (pointer !== null && slotRange.hasPointerCapture(pointer)) slotRange.releasePointerCapture(pointer);
             pointer = null;
         }
@@ -2684,14 +2598,14 @@ Visual(
             if (view === 'editor' && event.target !== pageMode) editorFocus = event.target;
         });
 
-        function enterMode() {
-            const target = pageMode.value;
-            if (!preview || pageMode.disabled) return;
+        function enterMode(target) {
+            if (!preview) return;
             try {
                 const request = [visit, target];
                 if (target === 'editor') {
-                    const {pixels} = backingSize(parked?.resolution ?? resolution.value);
-                    request.push(pixels, pixels);
+                    const {pixels, height = pixels} = backingSize(screenPixels ? fullResolution.value :
+                        parked?.resolution ?? resolution.value);
+                    request.push(pixels, height);
                 }
                 const raw = preview.enter_mode(JSON.stringify(request));
                 const reply = readReply(raw, target, target);
@@ -2713,14 +2627,12 @@ Visual(
                         problem: pageProblem.textContent, rankingOpen: rankingPanel.open,
                     };
                     manual = previousSettings;
-                } else if (view === 'lab') {
+                } else {
                     labSlot.onchange = null;
                     for (const id of ['lab-drop','lab-replace','lab-create']) control(id).onclick = null;
                     labSlot.replaceChildren();
                     labVisual.replaceChildren();
                     labSource.replaceChildren();
-                } else {
-                    missionVisual.replaceChildren();
                 }
 
                 visit = reply.visit;
@@ -2756,7 +2668,7 @@ Visual(
                     problem('');
                     resumeOnPlay = false;
                     if (manual) resolution.value = manual.resolution;
-                    if (view === 'lab') listSources();
+                    listSources();
                 }
                 timeSlider.value = pausedTime;
                 timeDisplay.textContent = pausedTime.toFixed(2) + 's';
@@ -2767,8 +2679,11 @@ Visual(
                 if (view === 'editor') {
                     if (unoffered !== null) submitText();
                     if (!stopped) restartLive();
-                    editorFocus?.focus({preventScroll:true});
-                } else showCatalogue(reply);
+                    (editorFocus ?? pageMode).focus({preventScroll:true});
+                } else {
+                    showCatalogue(reply);
+                    control('lab-title').focus({preventScroll:true});
+                }
                 const state = JSON.parse(preview.render_status());
                 comparison.textContent = summary(state);
                 measurements.textContent = metrics(state);
@@ -2776,10 +2691,12 @@ Visual(
             } catch (error) {
                 modeReport.textContent = 'Cannot change view — ' + error;
             } finally {
-                pageMode.value = view;
+                // The lab, the picture and any refusal are all at the top.
+                window.scrollTo(0, 0);
             }
         }
-        pageMode.addEventListener('change', enterMode);
+        pageMode.addEventListener('click', () => enterMode(view === 'editor' ? 'lab' : 'editor'));
+        control('lab-close').addEventListener('click', () => enterMode('editor'));
 
         function command(operation, ...args) {
             if (view === 'editor') return;
@@ -2827,38 +2744,6 @@ Visual(
             displayReport(panel, report);
             panel.prepend(label);
             catalogue.append(panel);
-        }
-
-        const missionVisual = control('mission-visual');
-        missionVisual.addEventListener('change', () => {
-            if (view === 'mission') command('show', missionVisual.value);
-        });
-        function showMission(data) {
-            const visuals = data.groups.find(group => group.kind === 'Visual');
-            missionVisual.replaceChildren(new Option('Choose a visual', ''));
-            missionVisual.options[0].disabled = true;
-            for (const id of visuals.ids) missionVisual.add(new Option(id, id));
-            missionVisual.value = data.shown ?? '';
-            diagnostics('Mission warnings', data.warnings);
-            table('classes', 'Authored content', ['Class', 'IDs'],
-                data.groups.map(g => [g.kind, g.ids.join('\n') || 'None']));
-            for (const [index, m] of data.missions.entries()) {
-                const suffix = index ? '-' + index : '';
-                const heading = document.createElement('h3');
-                heading.textContent = [m.id, m.map, m.wave].join(' · ');
-                catalogue.append(heading);
-                table('paths' + suffix, 'Paths', ['Ordinal', 'Name', 'Length'],
-                    m.paths.map(p => [p.ordinal, p.name, p.length]));
-                table('selectors' + suffix, 'Path selectors', ['Slot', 'Written selector', 'Path'],
-                    m.selectors.map(s => [s.slot, s.name !== null ? 'Name ' + s.name :
-                        s.index !== null ? 'Index ' + s.index : 'None', s.path]));
-                table('spawns' + suffix, 'Spawn groups', ['Round', 'Offset (s)', 'Enemy', 'Slot', 'Path', 'Group size'],
-                    m.rounds.flatMap(r => r.spawns.map(s => [r.round, s.offset, s.enemy, s.slot, s.path, s.group])));
-                table('towers' + suffix, 'Placed towers', ['Tower', 'Position'], m.towers.map(t =>
-                    [t.id, t.grid ? 'Grid ' + t.grid.join(', ') : 'Pylons ' + t.pylons.map(p => p.join(', ')).join(' and ')]));
-                table('stationary' + suffix, 'Stationary enemies', ['Enemy', 'World position', 'Round'],
-                    m.stationary.map(e => [e.id, e.world.join(', '), e.round ?? 'None']));
-            }
         }
 
         const labSource = control('lab-source');
@@ -2940,14 +2825,219 @@ Visual(
 
         function showCatalogue(reply) {
             catalogue.replaceChildren();
-            if (view === 'mission') showMission(reply.data);
-            if (view === 'lab') showLab(reply.data, reply.outcome === 'accepted' && reply.operation.startsWith('add_'));
+            showLab(reply.data, reply.outcome === 'accepted' && reply.operation.startsWith('add_'));
             if (reply.cost) {
                 const {elapsed_ms, shader_ms, trials} = reply.cost;
                 catalogue.append(`Catalogue build ${ms(elapsed_ms)} including ${trials} Shader trials (${ms(shader_ms)}).`);
             }
         }
         control('lab-refresh').addEventListener('click', () => command('report'));
+
+        // ── Full screen ─────────────────────────────────────────
+
+        const stage = viewport.closest('.stage');
+        const fullButton = control('full-screen');
+        const fullSettings = control('full-settings');
+        const fullGear = control('full-gear');
+        const fullView = control('full-view');
+        const fullResolution = control('full-resolution');
+        let giveBack = null;        // Set in full screen. Returns what it borrowed.
+        let looked = 0;
+        let watching = 0;
+
+        // Pictures per second, for a renderer that is not timing its passes.
+        // While playing, every picture moves the time. The next one waits for
+        // room, so this is also the rate on screen.
+        let pace = null;
+        function countPicture(now, time) {
+            if (isPaused || stopped) pace = null;
+            else if (!pace || now - pace.last > 5000) pace = {since:now, last:now, time, count:0, fps:NaN};
+            else if (time !== pace.time) {
+                Object.assign(pace, {last:now, time, count:pace.count + 1});
+                if (now - pace.since >= 1000)
+                    Object.assign(pace, {since:now, count:0, fps:1000 * pace.count / (now - pace.since)});
+            }
+        }
+        // Once per frame, move the slider's fill.
+        function attend(now) {
+            countPicture(now, timeSlider.value);
+            const at = 100 * timeSlider.value / timeSlider.max;
+            timeSlider.style.setProperty('--at', Math.min(100, at).toFixed(2) + '%');
+            if (now - looked > 200) {
+                looked = now;
+                describeView();
+            }
+            watching = requestAnimationFrame(attend);
+        }
+        function describeView() {
+            if (!preview || !canvas.width) return;
+            const {backend, mode:shaders} = JSON.parse(foreground().render_status());
+            frameStats.parentElement.title = [backend, canvas.width + ' × ' + canvas.height, shaders].join(' · ');
+            const next = nextView();
+            fullView.hidden = !next;
+            fullView.textContent = next;
+            fullView.title = next === 'Fill' ? 'Fill the screen' : 'Show the whole picture (0)';
+            fullView.setAttribute('aria-label', next === 'Fill' ? 'Fill the screen' : 'Show the whole picture');
+            control('full-zoom').value = Math.round(100 * zoomLevel()) + '%';
+        }
+
+        // The scale at which the scene's frame covers the screen.
+        function coverLevel() {
+            const frame = view === 'editor' && entries.get(activeEntryKey)?.camera;
+            if (!frame) return 1;
+            const ratio = canvas.width / canvas.height / (frame.width / frame.height);
+            return Math.max(ratio, 1 / ratio);
+        }
+        function nextView() {
+            const [x, y, zoom] = JSON.parse(preview.live_inputs()).camera;
+            const [left, top] = (view === 'editor' && entries.get(activeEntryKey)?.camera?.center) || [0, 0];
+            const moved = Math.max(Math.abs(x - left), Math.abs(y - top)) * zoom > 1;
+            if (moved || Math.abs(zoomLevel() - 1) > .005) return 'Fit';
+            return coverLevel() > 1.02 ? 'Fill' : '';
+        }
+        // One control shows the whole picture or fills the screen with it.
+        function switchView({clientX, clientY} = {}) {
+            if (!preview || !canvas.width) return;
+            looked = 0;
+            const next = nextView();
+            if (next === 'Fit') return resetView();
+            const {left, top, width, height} = canvas.getBoundingClientRect();
+            const place = clientX === undefined ? [] : [(clientX - left) * canvas.width / width,
+                (clientY - top) * canvas.height / height];
+            zoomView(next ? coverLevel() : 2, ...place);
+        }
+
+        // Show the scene at a new size. The last accelerated picture stays up
+        // until the interpreter has drawn. Hold it in place and in proportion.
+        function reshape(pixels) {
+            const {width, height} = canvas;
+            const from = replacing?.size ?? [width, height];
+            screenPixels = pixels;
+            resizeKeepingView();
+            if (overlay && replacing) {
+                replacing.size = from;
+                const contained = Math.min(canvas.width / from[0], canvas.height / from[1]);
+                const zoom = fitScale(canvas.width, canvas.height) / fitScale(...from);
+                overlay.style.transform = `scale(${zoom / contained})`;
+            }
+            // Nothing else draws a stopped picture again.
+            if (stopped && preview && !preview.render_failed() &&
+                (width !== canvas.width || height !== canvas.height)) oneFrame.click();
+            if (!pixels) return;
+            for (const option of fullResolution.options) {
+                const {pixels, height} = backingSize(option.value);
+                option.dataset.name ??= option.textContent;
+                option.textContent = `${option.dataset.name} · ${pixels} × ${height}`;
+            }
+        }
+
+        // Move page controls into the floating ones. The result puts them back.
+        function borrow(parent, ...nodes) {
+            const homes = nodes.map(node => {
+                const home = document.createComment('');
+                node.replaceWith(home);
+                parent.append(node);
+                return home;
+            });
+            return () => nodes.forEach((node, i) => homes[i].replaceWith(node));
+        }
+
+        const fullScreen = createFullScreen(stage, {
+            open() {
+                const returnSettings = borrow(fullSettings, mode.closest('.picker'), transition,
+                    control('prepare-shader'), displayInfo);
+                const returnStepper = view === 'editor' ?
+                    borrow(btnPause.parentElement, control('next').parentElement) : () => {};
+                nameButton('Leave full screen', 'Esc');
+                const unwatch = watchPixels(viewport, reshape);
+                attend(performance.now());
+                giveBack = () => {
+                    unwatch();
+                    cancelAnimationFrame(watching);
+                    returnSettings();
+                    returnStepper();
+                    showSettings(false);
+                    frameStats.parentElement.title = '';
+                    pace = null;
+                    nameButton('Full screen', 'F');
+                };
+            },
+            close() {
+                giveBack();
+                reshape(null);
+            },
+            busy: () => isPaused || stopped || !fullSettings.hidden,
+        });
+        function nameButton(name, key) {
+            fullButton.title = `${name} (${key})`;
+            fullButton.setAttribute('aria-label', name);
+        }
+        function showSettings(open) {
+            fullSettings.hidden = !open;
+            fullGear.setAttribute('aria-expanded', String(open));
+        }
+
+        fullButton.addEventListener('click', fullScreen.toggle);
+        fullView.addEventListener('click', () => switchView());
+        fullGear.addEventListener('click', () => showSettings(fullSettings.hidden));
+        control('full-closer').addEventListener('click', () => zoomView(1.25));
+        control('full-wider').addEventListener('click', () => zoomView(.8));
+        control('full-restart').addEventListener('click', () => seek(0));
+        fullResolution.addEventListener('change', () => reshape(screenPixels));
+        // Full screen keeps its own choice until the page makes a new one.
+        resolution.addEventListener('change', () => { fullResolution.value = resolution.value; });
+
+        // Go to a time as the slider does, and go on playing.
+        function seek(time) {
+            const playing = !isPaused;
+            time = Math.max(0, time);
+            if (time > Number(timeSlider.max)) timeSlider.max = String(10 * Math.ceil(time / 10));
+            timeSlider.value = time;
+            timeSlider.dispatchEvent(new Event('input'));
+            if (playing) btnPause.click();
+        }
+
+        window.addEventListener('keydown', event => {
+            if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+            const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+            const on = selector => event.target.closest?.(selector);
+            if (key === 'Escape' && fullScreen.active) {
+                if (!fullSettings.hidden) {
+                    showSettings(false);
+                    fullGear.focus({preventScroll: true});
+                } else fullScreen.leave();
+                return;
+            }
+            if (on('textarea, select, input:not([type="range"], [type="checkbox"])')) return;
+            if (key === 'f') return event.repeat || fullScreen.toggle();
+            if (!fullScreen.active || (key === ' ' && on('button'))) return;
+            const now = Number(timeSlider.value);
+            const once = action => () => { if (!event.repeat) action(); };
+            const step = time => () => { if (isPaused) seek(now + time); };
+            const action = {
+                ' ': once(() => btnPause.click()), r: once(() => seek(0)), 0: resetView,
+                ArrowLeft: () => seek(now - 1), ArrowRight: () => seek(now + 1),
+                ',': step(-1 / 60), '.': step(1 / 60),
+                '+': () => zoomView(1.25), '=': () => zoomView(1.25), '-': () => zoomView(.8),
+            }[key];
+            if (!action) return;
+            event.preventDefault();
+            action();
+        });
+
+        // The slider holds a playing scene only until its release.
+        timeSlider.addEventListener('pointerdown', () => {
+            if (!fullScreen.active || isPaused) return;
+            stage.classList.add('scrubbing');
+            const held = new AbortController();
+            for (const name of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(name, () => {
+                held.abort();
+                stage.classList.remove('scrubbing');
+                if (fullScreen.active && isPaused) btnPause.click();
+            }, {signal: held.signal});
+        });
+        // A new scene can bring a warning about flashes.
+        new MutationObserver(fullScreen.show).observe(flashWarningEl, {childList: true});
 
         // Revoke a blocked paused link on the input turn, even if no
         // animation callback is scheduled until after the worker replies.
@@ -2962,9 +3052,8 @@ Visual(
             for (const event of ['click','input','change']) element.addEventListener(event, interruptPaused, true);
         }
 
-        // ── Initialize line numbers and launch ──────────────────
+        // ── Launch ──────────────────────────────────────────────
 
-        updateLineNumbers();
         main();
     </script>
 </body>

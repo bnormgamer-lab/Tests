@@ -16,51 +16,108 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
     allowBackground = () => true, available = () => true, now = () => performance.now()}) {
     let worker, request, generation = 0, phase = 'idle', publication, selection;
     let status, rank, playing = false, serial = 0, displayed = 0, pausedPreparation = false;
+    // The generation whose cancelled work the worker has not finished yet.
+    let settling = 0, cancelled = 0, cold = false, note = '';
     const pending = new Map();
     const asyncPipelines = canCompileLive(JSON.parse(base.render_status()).backend,
         platform.navigator.userAgent, platform.GPUDevice?.prototype);
     const decide = (op, options) => base.live_decision(JSON.stringify({op, generation, ...options}));
     const target = () => request.mode === 'Compiled' ? 'Compiled' : 'Hybrid';
 
+    function tell(text, action) {
+        note = text;
+        notify(text, action);
+    }
+    const waitingNote = asyncPipelines
+        ? 'Interpreter active · Waiting for the previous shader to finish.'
+        : 'Waiting for the browser to finish the previous shader.';
+
+    // No browser can recall a compile. Ending its device makes the graphics
+    // process wait for it, and every canvas on the page waits behind that.
+    // So a worker that may be compiling is never terminated. It settles
+    // first and can then take the next scene. See
+    // test_docs/failure_reports/FAILURE_visual_demo_scene_switch_during_compile.md
     function cancel() {
         // Revoke the old owner's authority before another message can arrive.
         if (serial) decide('cancel');
         ++generation;
-        // A synchronous link cannot read a cancellation message, even on a
-        // previously warm device. Only reuse completely settled workers.
-        if (worker && pending.size) {
-            worker.terminate();
-            worker = publication = selection = undefined;
-        } else if (worker && serial) worker.postMessage({type:'cancel',generation});
+        if (worker && serial) {
+            worker.postMessage({type:'cancel',generation});
+            if (pending.size) {
+                settling = generation;
+                cancelled = now();
+                cold = phase === 'warming';
+            }
+        }
         pending.clear();
         phase = 'idle';
         pausedPreparation = false;
         request = status = rank = undefined;
         serial = displayed = 0;
         reveal(false);
-        notify('');
+        tell(holding() && cold ? waitingNote : '');
+    }
+
+    // Give up this worker. One that may be compiling closes itself later.
+    function retire() {
+        if (asyncPipelines && (pending.size || settling)) worker?.postMessage({type:'close'});
+        else worker?.terminate();
+        worker = publication = selection = undefined;
+        settling = 0;
     }
 
     function fallback(reason) {
-        worker?.terminate();
-        worker = publication = selection = undefined;
+        retire();
         cancel();
-        notify('Interpreter active · ' + reason);
+        tell('Interpreter active · ' + reason);
+    }
+
+    // Wait for the cancelled work, but not for ever. The renderer in a
+    // background worker gives up after 30 seconds and is then of no use.
+    function waiting() {
+        if (settling && now() - cancelled >= (asyncPipelines ? 30000 : 60000)) {
+            retire();
+            settled();
+        }
+        return settling !== 0;
+    }
+
+    // A synchronous link blocks the graphics thread that all canvases share.
+    // A draw on the page would then block the page itself. The page leaves
+    // its canvas alone while this is true.
+    const holding = () => !asyncPipelines && waiting();
+
+    // The cancelled work is over, or its worker is no longer ours.
+    function settled() {
+        settling = 0;
+        if (phase === 'offered') offerPreparation();
+        else if (note === waitingNote) tell('');
+    }
+
+    function idle(data) {
+        if (data.generation !== settling) return;
+        settling = 0;
+        if (data.failed) retire();
+        else ({publication,selection} = data);
+        settled();
     }
 
     function select(settings) {
         cancel();
         if (settings.mode === 'Interpreter' || (settings.mode === 'Hybrid' && !settings.slots)) return;
         if (!settings.source?.id || !settings.size) return;
-        if (!available()) return notify('Interpreter active · Background rendering unavailable. Stop to compare one frame.');
+        if (!available()) return tell('Interpreter active · Background rendering unavailable. Stop to compare one frame.');
         const accepted = JSON.parse(base.render_status());
         if (!accepted.reproducible) {
-            notify('Interpreter active · This scene keeps state between frames. Stop to compare a single frame.');
+            tell('Interpreter active · This scene keeps state between frames. Stop to compare a single frame.');
             return;
         }
-        request = {...settings,publication:accepted.publication,selection:accepted.selection,
+        // A size without a height is a square.
+        request = {...settings,height:settings.height ?? settings.size,
+            publication:accepted.publication,selection:accepted.selection,
             ...settings.mode === 'Auto' ? {slots:AUTO_SLOTS,kib:AUTO_SOURCE_KIB} : {}};
         phase = 'waiting';
+        if (settling && cold) tell(waitingNote);
     }
 
     function post(type, time, inputs, settings) {
@@ -114,7 +171,7 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
         if (data.serial < displayed || String(last?.ticket) !== data.ticket) return settle(false);
         if (last.issue?.device !== receipt.issue.device || last.issue?.request !== receipt.issue.request ||
             !Object.is(last.time, receipt.time) || scene !== request.source.id || last.scene !== scene || last.run !== run ||
-            !last.size.every(n => n === request.size) || (last.requestedMode ?? last.mode) !== target())
+            last.size[0] !== request.size || last.size[1] !== request.height || (last.requestedMode ?? last.mode) !== target())
             return fallback('Incompatible worker picture');
         if (last.mode === 'Hybrid' && !last.usedSlots) return fallback('No programs fit the selection');
         if (data.rank) rank = data.rank;
@@ -151,7 +208,7 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
         if (phase === 'catchup') {
             phase = 'active';
             reveal(true, pausedPreparation);
-            notify(pausedPreparation ? last.mode + ' ready · Press Play to resume.' : activeNote());
+            tell(pausedPreparation ? last.mode + ' ready · Press Play to resume.' : activeNote());
             pausedPreparation = false;
         }
     }
@@ -163,19 +220,23 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
 
     function prepare(state) {
         if (!worker) {
-            const opened = open(request.size);
+            const opened = open(request.size, request.height);
             worker = opened.worker;
             const owner = worker;
             worker.onmessage = ({data}) => {
                 if (owner !== worker) return;
+                if (data.type === 'idle') return idle(data);
                 try { accept(data); } catch (err) { fallback(String(err)); }
             };
-            worker.onerror = event => {
-                if (owner === worker) fallback(event.message || 'Worker unavailable');
+            const lost = reason => {
+                if (owner !== worker) return;
+                if (!settling) return fallback(reason);
+                // Its request was already cancelled. The current scene opens another.
+                retire();
+                settled();
             };
-            worker.onmessageerror = () => {
-                if (owner === worker) fallback('Could not receive the accelerated picture');
-            };
+            worker.onerror = event => lost(event.message || 'Worker unavailable');
+            worker.onmessageerror = () => lost('Could not receive the accelerated picture');
             worker.postMessage({type:'open', generation, bindings, binary, surface:opened.surface,
                 webGPU:state.backend === 'WebGPU', asyncPipelines}, [opened.surface]);
         }
@@ -186,19 +247,19 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
             ...settings,source:publication !== request.publication ? source : undefined,
             visual:selection !== request.selection ? source.id : undefined,
         });
-        notify(pausedPreparation ? 'Paused · Preparing ' + target() + '. Play cancels preparation.'
+        tell(pausedPreparation ? 'Paused · Preparing ' + target() + '. Play cancels preparation.'
             : 'Interpreter active · Preparing ' + target());
     }
 
     function offerPreparation() {
         phase = 'offered';
-        notify('Interpreter active · Pause to compile on this browser.', target());
+        tell(holding() && cold ? waitingNote : 'Interpreter active · Pause to compile on this browser.', target());
     }
     function preparePaused() {
         if (phase !== 'offered') return;
         pausedPreparation = true;
         phase = 'waiting';
-        notify('Pausing for ' + target() + '…');
+        tell('Pausing for ' + target() + '…');
     }
 
     function interruptPaused() {
@@ -210,7 +271,7 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
     }
 
     function advance({playing:play, dirty} = {}) {
-        if (phase === 'active' && !playing && play) notify(activeNote());
+        if (phase === 'active' && !playing && play) tell(activeNote());
         playing = !!play;
         if (phase === 'idle' || phase === 'offered') return;
         if (pausedPreparation ? (playing || (dirty && phase !== 'waiting')) :
@@ -229,6 +290,9 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
             }
             return;
         }
+        // The next scene gets the same warm worker as soon as it has settled.
+        // However often the scene changes, one old compile is left running.
+        if (waiting()) return;
         if (base.render_failed() || !base.render_can_submit() ||
             (pausedPreparation && (dirty || base.render_busy()))) return;
         const state = JSON.parse(base.render_status());
@@ -252,7 +316,8 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
     };
     return {select, advance, cancel, fallback, preparePaused, interruptPaused, asyncPipelines,
         restore:()=>{ if (phase === 'active') { decide('restore'); return status.last.time; } },
-        dispose:()=>{worker?.terminate();worker=undefined;cancel();},
+        dispose:()=>{worker?.terminate();worker=undefined;settling=0;cancel();},
+        holding,
         preparingPaused:()=>pausedPreparation,
         current:()=>phase === 'active' ? accelerated : base};
 }
@@ -261,16 +326,19 @@ export function createLiveRenderer({base, open, reveal, notify, bindings, binary
 // awaits the checks before passing that handle to setPipeline. Tie the
 // asynchronous link to that existing wait. Only this worker's device and
 // the encoders it returns are adapted. The browser receives real pipelines.
+// Returns a function that reports how many of those links are unfinished.
 export function enableAsyncPipelines(device) {
     if (typeof device?.createRenderPipelineAsync !== 'function')
         throw Error('Asynchronous pipeline creation unavailable');
     const linked = new WeakMap();
     const pop = device.popErrorScope.bind(device);
     const encode = device.createCommandEncoder.bind(device);
-    let pending = [];
+    let pending = [], linking = 0;
     device.createRenderPipeline = descriptor => {
         const handle = {};
-        pending.push(device.createRenderPipelineAsync(descriptor).then(pipeline => [handle,pipeline]));
+        ++linking;
+        pending.push(device.createRenderPipelineAsync(descriptor).finally(() => { --linking; })
+            .then(pipeline => [handle,pipeline]));
         return handle;
     };
     // wgpu 29 treats a rejected pop promise as success. Deliver failures as
@@ -302,12 +370,14 @@ export function enableAsyncPipelines(device) {
         };
         return encoder;
     };
+    return () => linking;
 }
 
 // Worker side. One mailbox for the newest pending draw. An old completion
 // cannot release credits, change a ranking, or promote a different selection.
 function runWorker() {
     let preview, surface, ready, current, queued, running = false, decision, lastRank;
+    let linking = () => 0, loaded;
     const pending = new Map();
     async function initialize(data) {
         surface = data.surface;
@@ -336,7 +406,7 @@ function runWorker() {
                 delete surface.getContext;
                 if (context) delete context.configure;
             }
-            enableAsyncPipelines(device);
+            linking = enableAsyncPipelines(device);
         }
         if (JSON.parse(preview.render_status()).kind !== 'Production') preview.set_production(true);
         preview.configure_worker(raw => new Promise((resolve,reject)=>{
@@ -348,14 +418,16 @@ function runWorker() {
         }));
     }
     function configure(task) {
-        if (surface.width !== task.size || surface.height !== task.size) {
-            if (surface.width !== task.size) surface.width = task.size;
-            if (surface.height !== task.size) surface.height = task.size;
-            preview.resize(task.size, task.size);
+        const {size:width, height = width} = task;
+        if (surface.width !== width || surface.height !== height) {
+            if (surface.width !== width) surface.width = width;
+            if (surface.height !== height) surface.height = height;
+            preview.resize(width, height);
         }
         preview.set_native(task.native);
         preview.set_interpreter(JSON.stringify(task.profile));
         preview.set_measurement(task.measure);
+        loaded = undefined;
         if (task.source) {
             const {text, mod, path, id} = task.source;
             const report = JSON.parse(preview.open_scene(text, mod, path, id, '"reset"'));
@@ -366,6 +438,7 @@ function runWorker() {
             if (report.outcome !== 'shown' || report.shown !== task.visual)
                 throw Error('Worker declined the selected Visual');
         }
+        loaded = {publication:task.publication,selection:task.selection};
         if (task.mode === 'Compiled') preview.set_compiled(true);
         else {
             preview.set_hybrid(task.slots);
@@ -425,8 +498,26 @@ function runWorker() {
             running = false;
         }
     }
+    function abandon() {
+        queued = null;
+        pending.clear();
+        decision?.reject(Error('Cancelled'));
+        decision = undefined;
+        preview?.stop_rendering();
+    }
+    // Wait until nothing started here is still running in the browser. A
+    // failed renderer can stop waiting for a link before the link ends.
+    async function settle() {
+        await ready;
+        while (linking() || (!preview.render_failed() && preview.render_busy())) await turn();
+    }
     self.onmessage = ({data}) => {
         const {generation,serial,type} = data;
+        if (type === 'close') {
+            abandon();
+            settle().catch(() => {}).then(() => self.close());
+            return;
+        }
         if (type === 'reply') {
             if (decision && ['generation','serial','op','step'].every(k=>decision[k]===data[k])) {
                 const {resolve} = decision;
@@ -440,11 +531,9 @@ function runWorker() {
             ready = initialize(data);
         } else if (type === 'cancel' && generation > current) {
             current = generation;
-            queued = null;
-            pending.clear();
-            decision?.reject(Error('Cancelled'));
-            decision = undefined;
-            preview?.stop_rendering();
+            abandon();
+            settle().then(() => preview.render_failed(), () => true)
+                .then(failed => postMessage({type:'idle',generation,failed,...loaded}));
         } else if (type === 'prepare' && generation >= current && !pending.size && !queued) {
             current = generation;
             queued = data;

@@ -1,1110 +1,1088 @@
-import { choices, missions } from './mission_plans.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
-import { loadPlan, planLink } from './mission_plan.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
-import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
+// The mission page. It keeps one battle display for its whole life. The
+// battle has a clock, and the player can draw any moment of it, so pause,
+// speed, the time slider and restart only change the moment the page asks
+// for. Planning, playing, editing and full screen all share that display.
+import { choices, missions } from './mission_plans.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { loadPlan } from './mission_plan.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { createFullScreen, watchPixels } from './full_screen.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { gestures } from './gestures.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
+import { createRonEditor, messageRows } from './ron_editor.mjs?v=d09cd983bc52200ecd23adef9c77be6a11d716d74438ced84bf4b4f017c11838';
 
-const width = 960, height = 768;
-const maxScale = 4;
-const boundedScale = n => Math.min(maxScale, Math.max(1,n));
-
-// The window lives in the original drawing, with positive y down. The
-// renderer and the planning layer both consume this same normalized pose.
-export function inspection(scale = 1, x = .5, y = .5) {
-    if (![scale,x,y].every(Number.isFinite)) throw Error('Invalid camera coordinates.');
-    scale = boundedScale(scale);
-    const half = .5 / scale;
-    const clamp = value => Math.min(1-half, Math.max(half,value));
-    x = clamp(x);
-    y = clamp(y);
-    return {
-        pose:[scale,x,y],
-        rectangle({left,top,width,height}) {
-            return {left:left+(half-x)*scale*width, top:top+(half-y)*scale*height,
-                width:width*scale, height:height*scale};
-        },
-        zoom(next, u = .5, v = .5) {
-            const shift = 1/scale - 1/boundedScale(next);
-            return inspection(next, x+(u-.5)*shift, y+(v-.5)*shift);
-        },
-        pan(dx,dy) { return inspection(scale,x+dx/scale,y+dy/scale); },
-    };
-}
-
-// Use the issued camera on each axis. Test the original pointer against
-// projected client edges, without a second conversion of that pointer.
-export function projection({ grid:[cols,rows], cell, center:[cx,cy], zoom,
-    display='top-down', origin, pitch:spacing, extent }, camera = inspection()) {
-    const pitched = display === 'pitched';
-    if ((!pitched && display !== 'top-down') ||
-        (pitched && (!same(extent,[width,height]) || ![origin,spacing].every(pair =>
-            Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite)))))
-        throw Error('Missing or unsupported mission geometry.');
-    const worldHeight = height / zoom, worldWidth = worldHeight * width / height;
-    function axis(count, center, span, size, d, offset) {
-        // Keep the original rounding order on top-down shared boundaries.
-        // The pitched transform supplies the two exact backing-plane steps.
-        const scale = size / span;
-        const pitch = pitched ? spacing[d]*size/extent[d] : cell * scale;
-        const base = pitched ? i => (origin[d] + i*spacing[d])*size/extent[d]
-            : i => size/2 + (i*cell - center)*scale;
-        const edge = offset ? i => offset + base(i) : base;
-        if (!(pitch > 0 && Number.isFinite(pitch) && edge(0) < edge(1) &&
-              edge(count-1) < edge(count))) return null;
-
-        function index(start, value) {
-            let i = Math.floor((value-start-edge(0)) / pitch);
-            if (start + edge(i) > value) i--;
-            else if (start + edge(i+1) <= value) i++;
-            if (i >= 0 && i < count && start + edge(i) <= value && value < start + edge(i+1)) return i;
-        }
-        return {edge,pitch,index};
-    }
-
-    function layout({width:vw,height:vh}, position = camera) {
-        const {width:w,height:h,left:dx,top:dy} = position.rectangle({width:vw,height:vh,left:0,top:0});
-        if (![w,h].every(v => Number.isFinite(v) && v > 0)) return null;
-        const x = axis(cols,cx,worldWidth,w,0,dx), y = axis(rows,cy,worldHeight,h,1,dy);
-        if (!x || !y) return null;
-        return {
-            cell(i,j) { return [x.edge(i),y.edge(j),x.pitch,y.pitch]; },
-            foot([u,v]) { return [dx+(width/2+(u-cx)*zoom)*w/width,dy+(height/2+(v-cy)*zoom)*h/height]; },
-            hit(left,top,u,v) {
-                if (!(left+x.edge(0) < left+x.edge(1) && left+x.edge(cols-1) < left+x.edge(cols) &&
-                      top+y.edge(0) < top+y.edge(1) && top+y.edge(rows-1) < top+y.edge(rows))) return null;
-                const i = x.index(left,u), j = y.index(top,v);
-                return i === undefined || j === undefined ? null : [i,j];
-            },
-        };
-    }
-    const backing = layout({width,height},inspection());
-    if (![cols,rows].every(n => Number.isSafeInteger(n) && n > 0) || !backing ||
-        backing.cell(0,0).some(v => v < 0) ||
-        backing.cell(cols,rows)[0] > width || backing.cell(cols,rows)[1] > height)
-        throw Error('Cannot distinguish cells in this view');
-    return {
-        cell:backing.cell, layout,
-        hit(rect, x, y) {
-            const {left,top,width:w,height:h} = rect;
-            if (![left,top,w,h,x,y].every(Number.isFinite) || w <= 0 || h <= 0 ||
-                left + w <= left || top + h <= top ||
-                x < left || y < top || x >= left + w || y >= top + h) return null;
-            return layout(rect)?.hit(left,top,x,y) ?? null;
-        },
-    };
-}
-
-// Preparation supplies one detail for each requested offer, in order.
-export function indexOffers(offers, details) {
-    if (details.length !== offers.length) throw Error('Offer count differs from the mission.');
-    const index = new Map();
-    offers.forEach((offer,i) => {
-        const detail = details[i];
-        if (detail.id !== offer.offered) throw Error('Unexpected tower for ' + offer.key);
-        index.set(offer.key,{offer,detail});
-    });
-    return index;
-}
-
-// Successful preparation includes both the authored pieces and the new
-// purchases. Never infer locks from the total length of the latest list.
-export function confirmPlanFacts(facts, initial, orders, offers) {
-    const count = initial.pieces.length;
-    if (facts.pieces.length !== count+orders.length ||
-        !same({...facts,pieces:facts.pieces.slice(0,count)},initial))
-        throw Error('The starting map or locked pieces changed.');
-    for (const [i,{key,x,y}] of orders.entries()) {
-        const piece = facts.pieces[count+i];
-        if (piece.id !== offers.get(key).offer.offered ||
-            !same(piece.cells,[[x,y]]) || !same(piece.footprint,[1,1]))
-            throw Error('The displayed tower differs from addition ' + (i+1));
-    }
-}
-
-function preparation(attempt) {
-    const names = ['delivery','picture','offered','issued','verified'];
-    const observed = attempt.rows.filter(r => names.includes(r.type));
-    if (!attempt.facts || !same(observed.map(r => r.type),names) ||
-        observed[0].phase !== 'Setup' || observed[0].index !== null || attempt.state.reached !== 0 ||
-        !observed.slice(1).every(r => r.number === 1))
-        throw Error('Setup did not deliver one verified starting picture.');
-}
-
-const edges = ['left','top','width','height'];
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const query = new URLSearchParams(location.search);
+const trace = query.has('trace');
 
-// Keep the complete board transform and the viewport clip separate.
-// Scrollbars and borders are not part of the visible client area.
-function measure(canvas) {
-    const port = document.getElementById('viewport');
-    const box = canvas.getBoundingClientRect();
-    const frame = port.getBoundingClientRect();
-    const rect = Object.fromEntries(edges.map(k => [k,box[k]]));
-    const left = frame.left + port.clientLeft, top = frame.top + port.clientTop;
-    const clip = {left,top,width:port.clientWidth,height:port.clientHeight};
-    if (!canvas.isConnected || canvas.width !== width || canvas.height !== height ||
-        [rect,clip].some(r => !edges.every(k => Number.isFinite(r[k])) || r.width <= 0 || r.height <= 0)) return null;
-    return {rect,clip,scroll:[scrollX,scrollY,port.scrollLeft,port.scrollTop]};
-}
-
-function unobstructed(canvas, box, x, y) {
-    if (!box) return false;
-    const {left,top,width,height} = box.clip;
-    return x >= left && y >= top && x < left+width && y < top+height &&
-        document.elementFromPoint(x,y) === canvas;
-}
-
-// Listen through each whole gesture. Capture lets us see a release after
-// departure; it does not authorize spending beyond the original cell.
-function gestures(canvas, signal, ready, pointAt, show, invalidate, resize) {
-    const live = {signal, capture:true};
-    let pending;
-    const cancel = () => { pending = undefined; };
-    const stale = () => { cancel(); invalidate(); };
-    function sample(e) {
-        const box = measure(canvas);
-        if (unobstructed(canvas,box,e.clientX,e.clientY)) return {
-            box, point:pointAt(box.rect,e.clientX,e.clientY),
-        };
-    }
-    function matches(e, hit) {
-        return hit && pending.id === e.pointerId && same(pending.box,hit.box) &&
-            same(pending.point,hit.point) && Math.hypot(e.clientX-pending.x,e.clientY-pending.y) <= 6;
-    }
-    window.addEventListener('pointerdown', e => {
-        cancel();
-        if (!ready() || !e.isPrimary || e.button !== 0) return stale();
-        if (e.target !== canvas) return;
-        const hit = sample(e);
-        if (!hit) return stale();
-        pending = {...hit,id:e.pointerId,x:e.clientX,y:e.clientY};
-        canvas.setPointerCapture(e.pointerId);
-        show(hit);
-    },live);
-    window.addEventListener('pointermove', e => {
-        if (!ready()) return cancel();
-        if (pending) {
-            if (!matches(e,sample(e))) stale();
-        } else if (e.target === canvas && e.pointerType === 'mouse' && !e.buttons) {
-            show(sample(e),false,true);
-        }
-    },live);
-    window.addEventListener('pointerup', e => {
-        if (!pending) return;
-        const hit = sample(e);
-        if (!ready() || !canvas.hasPointerCapture(e.pointerId) || !matches(e,hit)) return stale();
-        cancel();
-        show(hit,true);
-    },live);
-    window.addEventListener('pointercancel', stale, live);
-    canvas.addEventListener('lostpointercapture', () => { if (pending) stale(); },live);
-    for (const name of ['resize','scroll']) window.addEventListener(name, stale, live);
-    window.addEventListener('blur', stale, {signal});
-    document.addEventListener('visibilitychange', stale, live);
-    let last = measure(canvas);
-    const observer = new ResizeObserver(() => {
-        const now = measure(canvas);
-        if (!signal.aborted && !same(now,last)) {
-            last = now;
-            cancel();
-            resize();
-        }
-    });
-    observer.observe(canvas);
-    observer.observe(document.getElementById('viewport'));
-    signal.addEventListener('abort', () => observer.disconnect(), {once:true});
-    return cancel;
-}
+// The gallery's Auto choice: at most ten programs in 1 MiB of source.
+const fast = {slots:10, source:1024};
+const shares = [1, .75, .5, .35, .25];
 
 async function readBytes(path, signal) {
     const base = new URL(import.meta.url);
     if (base.pathname.endsWith('/web/mission_setup.mjs')) base.pathname = base.pathname.slice(0, -'web/mission_setup.mjs'.length);
     const url = new URL(path, base);
     url.search = new URL(import.meta.url).search;
-    const response = await fetch(url, {signal, mode:'same-origin', redirect:'error', cache:'no-store'})
+    // A published address names its exact content. A repeat visit can reuse it.
+    const response = await fetch(url, {signal, mode:'same-origin', redirect:'error', cache:url.search ? 'default' : 'no-store'})
         .catch(error => { throw Error(path + ' — ' + error); });
     if (response.url !== url.href || !response.ok) throw Error(path + ' — HTTP ' + response.status);
     return new Uint8Array(await response.arrayBuffer());
 }
 
-function node(tag, text, cls) {
-    const el = document.createElement(tag);
-    if (text !== undefined) el.textContent = text;
-    if (cls) el.className = cls;
-    return el;
-}
-function token({key,x,y}) { return key + '@' + x + ',' + y; }
-function position({x,y}) { return '(' + x + ', ' + y + ')'; }
-function draw(overlay, view, facts, additions) {
-    const [cols,rows] = facts.grid;
-    const part = document.createDocumentFragment();
-    const layout = view.layout(overlay.getBoundingClientRect());
-    if (!layout) {
-        overlay.replaceChildren();
-        return () => {};
-    }
-    function mark([x,y], kind, text, [w,h] = [1,1]) {
-        const [left,top,dx,dy] = layout.cell(x,y);
-        const item = node('span', text, kind);
-        item.style.left = left + 'px';
-        item.style.top = top + 'px';
-        item.style.width = dx*w + 'px';
-        item.style.height = dy*h + 'px';
-        part.append(item);
-        return item;
-    }
-    const [,,dx,dy] = layout.cell(0,0);
-    // Keep the actual course visible under a fine direction guide. The
-    // runner still decides whether a construction footprint is legal.
-    for (const route of facts.paths) {
-        const points = route.map(layout.foot);
-        const ns = 'http://www.w3.org/2000/svg';
-        const svg = document.createElementNS(ns,'svg');
-        svg.setAttribute('width','100%');
-        svg.setAttribute('height','100%');
-        svg.style.position = 'absolute';
-        const line = document.createElementNS(ns,'polyline');
-        line.setAttribute('points',points.join(' '));
-        line.setAttribute('fill','none');
-        line.setAttribute('stroke','#fff4be88');
-        line.setAttribute('stroke-dasharray','4 4');
-        svg.append(line);
-        part.append(svg);
-        for (const [side,symbol,[x,y]] of [['entry','➤',points[0]],['exit','◆',points.at(-1)]]) {
-            const badge = node('span',symbol,'route '+side);
-            badge.style.left = x+'px';
-            badge.style.top = y+'px';
-            if (side==='entry') {
-                const [a,b] = points[1];
-                badge.style.rotate = Math.atan2(b-y,a-x)+'rad';
-            }
-            part.append(badge);
-        }
-    }
-    if (dx >= 5 && dy >= 5) {
-        for (let i = 0; i <= cols; i++) mark([i,0], 'column', '', [0,rows]);
-        for (let j = 0; j <= rows; j++) mark([0,j], 'row', '', [cols,0]);
-    }
-    for (const point of facts.terrain) mark(point, 'block', '×');
-    for (const block of facts.blocks) for (const point of block.cells)
-        mark(point, 'block', block.clears == null ? '×' : '×' + (block.clears+1));
-    for (const piece of facts.pieces) for (const point of piece.cells)
-        mark(point, 'fixed', '', piece.footprint);
-    // An authored stationary enemy may have no visible art. Keep the
-    // centre open for any real actor, and distinguish future appearances.
-    facts.stationary.forEach(({foot},i) => {
-        const [x,y] = layout.foot(foot);
-        const ring = mark([0,0], 'stationary', '');
-        ring.style.left = x-dx/2+'px';
-        ring.style.top = y-dy/2+'px';
-        ring.style.borderRadius = '50%';
-        ring.style.border = '2px dotted #ffb693';
-        const label = node('b','E' + (i+1));
-        label.style.cssText = 'position:absolute; bottom:100%; color:#ffbf9a; font-size:12px';
-        ring.append(label);
+let runtime;
+function loadRuntime() {
+    runtime ??= import('./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0').then(async bindings => {
+        await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0', import.meta.url)});
+        return bindings;
     });
-    additions.forEach(({x,y},i) => mark([x,y],'addition','').append(node('b',i+1)));
-    overlay.replaceChildren(part);
-    return (point,kind,reach) => {
-        for (const hint of overlay.querySelectorAll('.refused,.aim,.reach')) hint.remove();
-        if (point) {
-            if (reach > 0) {
-                const [x,y] = point;
-                mark([x+.5-reach,y+.5-reach],'reach','',[reach*2,reach*2]);
-            }
-            mark(point,kind,kind === 'refused' ? '!' : '');
-            overlay.append(part);
-        }
-    };
+    // A failed download can succeed on the next try.
+    runtime.catch(() => { runtime = undefined; });
+    return runtime;
 }
 
-function reason(p, facts, error) {
-    switch (p.problem) {
-    case 'Route': return 'This cell touches lane ' + (p.lane+1) + '. Keep the route open.';
-    case 'Terrain': return 'This terrain cannot support a tower.';
-    case 'Block': return 'Block ' + (p.block+1) + ' occupies this cell.';
-    case 'Overlap': {
-        const owner = facts.pieces[p.owner];
-        if (owner) {
-            const which = p.owner_pylon == null ? '' : ' pylon ' + (p.owner_pylon+1);
-            return 'Locked ' + owner.name + which + ' here. See fixed piece ' + (p.owner+1) + '.';
-        }
-        return 'Already occupied by addition ' + (p.owner - facts.pieces.length + 1) + '.';
-    }
-    default: return String(error);
-    }
-}
+const loadCompiler = () => import('./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0');
 
-// Keep slow frames on the animation clock. Only a hidden tab pauses play.
-export function visibleClock(page, signal, now = () => performance.now()) {
-    let hiddenAt = page.hidden ? now() : null;
-    let paused = 0, last = 0;
-    page.addEventListener('visibilitychange', () => {
-        if (page.hidden) hiddenAt ??= now();
-        else if (hiddenAt !== null) {
-            paused += now() - hiddenAt;
-            hiddenAt = null;
-        }
-    }, {signal});
-    return timestamp => last = Math.max(last, timestamp - paused);
-}
-
-function attempt(id, stream, canvas) {
-    const controller = new AbortController();
-    const {signal} = controller;
-    const visible = visibleClock(document,signal);
-    const pending = () => new Promise((resolve,reject) => {
-        signal.throwIfAborted();
-        const abort = () => { cancelAnimationFrame(handle); reject(signal.reason); };
-        function step(now) {
-            if (document.hidden) { handle = requestAnimationFrame(step); return; }
-            signal.removeEventListener('abort',abort);
-            resolve(visible(now));
-        }
-        let handle = requestAnimationFrame(step);
-        signal.addEventListener('abort',abort,{once:true});
-    });
-    return {
-        stream, signal, canvas, pending,
-        trace(kind, raw) {
-            console.debug('Towers plan ' + [id,stream,kind,performance.now(),raw].join(' '));
-        },
-        retire() {
-            if (signal.aborted) return;
-            controller.abort();
-            this.display?.free();
-        },
-    };
-}
-
-// Keep a bounded selection even when a pulse reaches a crowd. Event rows
-// retain the tail in occurrence order. Actor and target rows start at the head.
-function selection(limit, recent=false) {
-    const rows=[];
-    let count=0;
-    return {
-        add(text) {
-            count++;
-            if (rows.length===limit) {
-                if (!recent) return;
-                rows.shift();
-            }
-            rows.push(text);
-        },
-        text(separator='  ·  ', suffix=false) {
-            const text=rows.join(separator);
-            if (count<=limit) return text;
-            const shown=limit+' of '+count;
-            return suffix ? text+' ('+shown+' shown)' : (recent?'Last ':'')+shown+' · '+text;
-        },
-    };
-}
-
-const amount = value => value!==0 && Math.abs(value)<0.01 ?
-    Number(value.toPrecision(2)) : Number(value.toFixed(2));
-
-function receipt({axis,impact,kind}) {
-    const inverse=impact?.inverse;
-    const name={
-        Damage:inverse?'healing':'damage', Speed:inverse?'haste':'slow',
-        Poison:inverse?'regeneration':'poison', Age:inverse?'inverse age':'age',
-    }[axis];
-    if (!impact) return name+(kind==='EffectExpired'?' ended':' applied');
-    const type={Instantaneous:'instant ',Permanent:'permanent ',Expiring:'timed ',Illusory:'illusory '};
-    const prefix=type[impact.kind] ?? '';
-    if (kind==='EffectExpired') return prefix+name+' ended';
-    const unit={Distance:' path units',Time:' s'}[impact.basis];
-    const duration=unit && impact.duration!=null ? ' for '+amount(impact.duration)+unit : '';
-    // A receipt is not an observed HP delta or a promise that a slot won.
-    return prefix+(axis==='Damage' ? amount(impact.magnitude)+' '+name+' (nominal)' : name)+duration;
-}
-
-// A separate account per paid order. Keep a fizzle visible when a later
-// escape concerns another enemy. Towers keep their issued IDs throughout.
-export function battleNotes(facts) {
-    const towers=new Map();
-    const history=selection(7,true);
-    let previous, notes, lives, interruption='', exit='', action='', effect='', moment='';
-    return (delivery, actors) => {
-        // A camera repaint can offer another picture of the current delivery.
-        if (delivery===previous) return notes;
-        const {state,events}=delivery;
-        if (lives===undefined) {
-            lives=state.lives;
-            for (const [i,id] of state.towers.entries()) {
-                const {name,cells}=facts.pieces[i];
-                towers.set(id,name+' ('+cells[0].join(',')+')');
-            }
-        }
-        const actions=selection(5,true), effects=selection(3,true);
-        const misses=selection(2,true), escapes=selection(3,true);
-        function record(group, line, highlight=false) {
-            if (group===escapes || group===misses) moment='';
-            else if (highlight) moment=line;
-            group.add(line);
-            history.add(line);
-        }
-        for (const e of events) {
-            const time=e.time.toFixed(2)+' s · ';
-            switch (e.kind) {
-            case 'TowerFizzle':
-                record(misses,time+towers.get(e.tower)+' lost its target.');
-                break;
-            case 'GateCrossing':
-                record(actions,time+'#'+e.entity+' crossed '+towers.get(e.gate),true);
-                break;
-            case 'TowerFire': {
-                const targets=selection(4);
-                for (const id of e.target_ids) targets.add('#'+id);
-                record(actions,time+towers.get(e.tower)+(e.target_ids.length ?
-                    ' fired at '+targets.text(', ',true) : ' fired with no targets'),true);
-                break;
-            }
-            case 'EffectApplied': case 'EffectExpired': {
-                const group=e.axis==='Damage' && e.kind==='EffectApplied' ? actions : effects;
-                record(group,time+'#'+e.entity+' · '+receipt(e));
-                break;
-            }
-            case 'PositionSnap': {
-                const delta=e.new_progress-e.old_progress;
-                const direction=delta>0 ? 'forward ' : delta<0 ? 'back ' : '';
-                record(effects,time+'#'+e.entity+' snapped '+direction+amount(Math.abs(delta)),true);
-                break;
-            }
-            case 'Death': record(actions,time+'#'+e.entity+' died',true); break;
-            case 'EnemyEscape': record(escapes,time+'#'+e.entity+' escaped'); break;
-            }
-        }
-        action=actions.text() || action;
-        effect=effects.text() || effect;
-        interruption=misses.text() || interruption;
-        const change=Math.abs(lives-state.lives);
-        const balance=change ? 'Update total · '+change+(change===1?' life':' lives')+
-            (state.lives<lives?' lost':' gained') : '';
-        exit=[escapes.text(),balance].filter(Boolean).join(' · ') || exit;
-        lives=state.lives;
-
-        const hp=selection(4), charge=selection(4);
-        for (const a of actors) {
-            if (!towers.has(a.id)) hp.add('#'+a.id+' · '+amount(a.hp)+'/'+amount(a.max_hp)+' HP');
-            else if (a.charge_progress>0)
-                charge.add(towers.get(a.id)+' '+Math.floor(100*a.charge_progress)+'%');
-        }
-        const charging=charge.text();
-        notes={health:hp.text('   '),charging:charging && 'Charging · '+charging,
-            action,effect,interruption,exit,moment,recent:history.text('\n')};
-        previous=delivery;
-        return notes;
-    };
-}
+const minutes = seconds => Math.floor(seconds/60) + ':' + String(Math.floor(seconds%60)).padStart(2,'0');
+const plural = (n,word) => n + ' ' + word + (Number(n)===1 ? '' : 's');
 
 export function mount(selections) {
-    if (!selections.length) selections = [choices[0].key];
     const $ = id => document.getElementById(id);
-    for (const choice of choices) {
-        const link = planLink(choice);
-        if (selections.length === 1 && selections[0] === choice.key) link.setAttribute('aria-current','page');
-        $('missions').append(link);
-    }
+    const theatre = $('theatre'), viewport = $('viewport'), overlay = $('overlay');
     const backend = backendPolicy(navigator.gpu, location.search);
     const interpreter = JSON.stringify(interpreterPreset());
-    let api, plan, accepted, selected, offers, fixed, view, prior;
-    let active, confirmed, serial = 0, revision = 0;
-    let aim, cursor, camera = inspection(), generation = 0, interrupted = false;
-    const contacts = new Set();
-    const port = $('viewport');
-    const ready = () => active && active === confirmed && !active.adjusting && !active.signal.aborted &&
-        $('status').dataset.state === 'ready';
-    const precise = () => $('precision').getAttribute('aria-pressed') === 'true';
+    const life = new AbortController();
+    const visible = visibleClock(document,life.signal);
+    const clock = battleClock();
 
-    // Track contacts across canvas replacements. A second finger anywhere on
-    // the page disarms this sequence until the last contact has gone away.
-    window.addEventListener('pointerdown', e => {
-        contacts.add(e.pointerId);
-        if (contacts.size !== 1) interrupted = true;
-    },true);
-    for (const name of ['pointerup','pointercancel']) window.addEventListener(name, e => {
-        contacts.delete(e.pointerId);
-        if (!contacts.size) interrupted = false;
-    },true);
-    window.addEventListener('blur', () => { contacts.clear(); interrupted = false; });
+    // The display
+    let api, stage, canvas, listening, session = 0, restored = -Infinity;
+    let camera = inspection(), shown, framing = 'fit', view, native = [0,0], margins;
+    const share = {page:undefined, full:1};
+    let verified = [], pictured = 0;
+    // The mission and its plan
+    let key, plan, texts, accepted, fixed, offers, selected, aim, chosen, mark, request;
+    // The battle
+    let mode = 'loading', length, state, untold = [], actors, notes, finish, scrubbing = false, resume = false;
+    // Shaders: idle, warming, ready or unavailable
+    let boost = 'idle', hold, spare;
+    let editor;
 
-    function action(button, fn) {
-        const at = generation;
-        button.onclick = () => {
-            if (at !== generation || !button.isConnected || button.disabled || button.closest('[hidden]') ||
-                document.hidden || interrupted) return;
-            if (contacts.size) return disarm();
-            fn();
-        };
+    const fullScreen = createFullScreen(theatre,{
+        open() { framing = camera.pose[0] > 1 ? 'free' : 'fill'; },
+        close() {
+            settings(false);
+            if (framing==='fill') framing = 'fit';
+        },
+        busy:() => mode!=='battle' || !clock.playing || hold || scrubbing || !$('settings').hidden,
+        address:() => address(key).href,
+    });
+    const text = (element,value) => { if (element.textContent !== value) element.textContent = value; };
+
+    // ── What the page says ──────────────────────────────────────────
+    function setMode(next) {
+        mode = theatre.dataset.mode = next;
+        const planning = next==='plan', battling = next==='battle';
+        $('plan').hidden = !planning;
+        $('transport').hidden = !battling;
+        overlay.hidden = !planning;
+        $('battle').hidden = !battling;
+        $('orders').hidden = $('guide').hidden = !planning;
+        $('source').hidden = !plan;
+        $('heading').textContent = battling ? 'Battle notes' : 'Your plan';
+        if (!battling) $('result').hidden = true;
+        canvas?.setAttribute('aria-label',planning ?
+            'Battlefield. Tap a cell to aim, or use the arrow keys and Enter.' : 'Battle');
+        fullScreen.show();
     }
 
-    function status(state, message, refusal = false) {
-        const node = $('status');
-        node.dataset.state = state;
-        node.toggleAttribute('data-loss',state==='result' && active.finish.result==='Defeat');
-        node.toggleAttribute('data-refusal', refusal);
-        node.textContent = message;
-        const editing = state === 'ready' || state === 'checking';
-        const canRetry = ['result','cutoff','failed'].includes(state);
-        const canPlay = active.stream === 'play' && accepted;
-        cameraControls();
-        $('offers').hidden = $('tools').hidden = !editing;
-        $('heading').textContent = editing ? 'Choose a tower' : 'Battle plan';
-        $('start').hidden = $('undo').hidden = !editing;
-        $('clear').hidden = !editing && !(canRetry && accepted?.placements.length);
-        $('start').disabled = !ready();
-        $('undo').disabled = !ready() || !accepted?.placements.length;
-        $('clear').disabled = $('clear').hidden || (!canRetry && $('undo').disabled);
-        $('reopen').disabled = $('reopen').hidden = !(canPlay && canRetry);
-        $('retry').disabled = $('retry').hidden = !canRetry;
-        $('retry').textContent = canPlay ? 'Play again' : 'Retry';
-        for (const button of document.querySelectorAll('#tools button,#offers button,#orders button'))
-            button.disabled = !ready();
-        for (const button of $('orders').querySelectorAll('button')) button.hidden = !editing;
-        if (ready()) {
-            $('correction').hidden = !precise();
-            $('place').disabled = !aim || short(selected) > 0n;
+    function veil(title, detail = '', failed = false) {
+        const cover = $('veil');
+        cover.hidden = title === undefined;
+        if (title === undefined) return;
+        cover.toggleAttribute('data-failed',failed);
+        text(cover.querySelector('strong'),title);
+        text(cover.querySelector('p'),detail);
+        $('retry').hidden = !failed;
+    }
+
+    function say(message, kind) {
+        const line = $('status');
+        text(line,message);
+        line.toggleAttribute('data-refusal',kind==='refusal');
+        line.toggleAttribute('data-good',kind==='good');
+    }
+
+    // The catalogue's messages in the form the editor shows. `problem` is a refusal without one.
+    function messages(rows, problem) {
+        const pages = rows.filter(row => row.type==='catalog');
+        const sum = name => String(pages.reduce((n,page) => n + BigInt(page[name]),0n));
+        const diagnostics = pages.flatMap(page => page.diagnostics);
+        const known = diagnostics.some(d => d.severity==='error');
+        return {diagnostics,total:sum('total'),omitted:sum('omitted'),
+            problem:problem && !known ? {severity:'error',message:problem,place:'',line:null,column:null} : null};
+    }
+    const refused = report => Error(messageRows(messages(report.rows,report.error))
+        .map(row => row.textContent ?? row).join('\n'));
+    function diagnostics(rows, problem) {
+        const lines = messageRows(messages(rows,problem));
+        $('report').hidden = !lines.length;
+        $('report').querySelector('div').replaceChildren(...lines);
+    }
+
+    function counters({rounds,enemies,lives}) {
+        const before = Number($('lives').textContent);
+        text($('round'),String(rounds));
+        text($('enemies'),String(enemies));
+        text($('lives'),String(lives));
+        text($('tally'),'Round ' + rounds + ' · ' + (enemies===1 ? '1 enemy' : enemies + ' enemies') + ' · ' +
+            (Number(lives)===1 ? '1 life' : lives + ' lives'));
+        if (mode==='battle' && Number(lives) < before) {
+            $('lives').dataset.hit = '';
+            setTimeout(() => delete $('lives').dataset.hit,60);
         }
-        generation++;
-        action($('undo'), () => edit(accepted.placements.slice(0,-1).map(token)));
-        action($('clear'), () => ready() ? edit([]) : begin(false,true));
-        action($('start'), () => begin(true));
-        action($('reopen'), () => begin(false));
-        action($('retry'), () => begin(active.stream === 'play'));
-        if (ready()) bind();
     }
 
-    function diagnostics(rows, replace = false) {
-        const details = rows.flatMap(r => [
-            ...(r.diagnostics || []),
-            ...(r.omitted && r.omitted !== '0' ? [r.omitted + (r.omitted === '1' ? ' additional message' : ' additional messages')] : []),
-            ...(r.cause ? [r.cause] : []),
-        ]);
-        if (!details.length && !replace) return;
-        $('report').hidden = !details.length;
-        $('report').querySelector('pre').textContent = details.join('\n');
+    function stopped(error) {
+        // The battle is only a moment on a clock, so a new display can carry
+        // on from the same place. Give up if that fails again at once.
+        const again = performance.now() - restored < 15000;
+        if (trace) console.debug('Towers stopped ' + error);
+        if (hold || boost==='ready') $('shaders').value = 'interpreter';
+        close();
+        if (again || !request) return fail(error);
+        restored = performance.now();
+        clock.pause();
+        share.full = Math.min(share.full,.5);
+        veil('Restoring the display');
+        void begin();
     }
 
-    function counters({reached,rounds,enemies,lives}) {
-        $('time').textContent = reached.toFixed(2) + ' s';
-        $('round').textContent = rounds;
-        $('enemies').textContent = enemies;
-        $('lives').textContent = lives;
+    function fail(error) {
+        close();
+        setMode('failed');
+        veil('The mission stopped',String(error?.message ?? error),true);
     }
 
-    function observe(current, raw) {
-        current.signal.throwIfAborted();
-        current.trace('rows', raw);
-        const rows = JSON.parse(raw);
-        const play = current.stream === 'play';
-        if (play) diagnostics(rows);
-        else current.rows.push(...rows);
-        for (const row of rows) {
-            switch (row.type) {
-            case 'facts':
-                current.facts = row;
-                if (play) {
-                    confirmPlanFacts(row,fixed,accepted.placements,offers);
-                    current.notes = battleNotes(row);
-                }
-                break;
-            case 'delivery':
-                current.state = row.state;
-                if (play) current.delivery = row;
-                break;
-            case 'picture':
-                current.picture = row.number;
-                if (play) current.actors = row.details;
-                break;
-            case 'offered':
-                if (row.number === current.picture && play) {
-                    current.picture = undefined;
-                    counters(current.state);
-                    const note = current.notes(current.delivery,current.actors);
-                    for (const [id,text] of Object.entries(note)) {
-                        if ($(id).textContent !== text) $(id).textContent = text;
-                    }
-                    $('battle').hidden = false;
-                }
-                break;
-            case 'verified':
-                if (play && row.number === 1) status('playing','Battle in progress');
-                break;
-            case 'finished': case 'cutoff': current.finish = row; break;
+    // ── The display ─────────────────────────────────────────────────
+    function backing() {
+        const part = fullScreen.active ? share.full : share.page;
+        // Every current browser can hold 4096 pixels on a side.
+        const most = Math.max(...native) * part;
+        const fit = part * Math.min(1,4096/most);
+        return native.map(n => Math.max(1,Math.round(n*fit)));
+    }
+
+    function surface(kind) {
+        const made = node('canvas',undefined,kind);
+        [made.width,made.height] = backing();
+        made.tabIndex = kind ? -1 : 0;
+        return made;
+    }
+
+    async function open() {
+        const mine = ++session;
+        canvas = surface();
+        viewport.prepend(canvas);
+        const owner = await openRenderer(await backend, canvas, (target, webgpu) => {
+            target.dataset.backend = webgpu ? 'webgpu' : 'webgl2';
+            target.dataset.interpreter = interpreter;
+            if (trace) target.dataset.evidence = '';
+            return api.open_stage(target);
+        }, fresh => { canvas = fresh; }, error => error?.name === 'RendererStartupError');
+        if (mine !== session) {
+            owner.free();
+            return false;
+        }
+        stage = owner;
+        resize();   // The page may have changed its size since.
+        verified = [];
+        pictured = 0;
+        shown = undefined;
+        boost = 'idle';
+        listen();
+        return true;
+    }
+
+    function close() {
+        session++;
+        listening?.abort();
+        try { stage?.free(); } catch { /* It has already stopped. */ }
+        try { spare?.stage?.free(); } catch { /* It has already stopped. */ }
+        spare?.canvas.remove();
+        canvas?.remove();
+        stage = spare = hold = canvas = shown = undefined;
+    }
+
+    // Offer the texts, the towers and the seed. The player checks them all
+    // before it changes anything.
+    function offer(source, input, edited) {
+        const {display} = choices.find(choice => choice.key===key);
+        const next = JSON.stringify({...input,offered:source.offers.map(o => o.offered),display});
+        if (trace) console.debug('Towers request ' + next);
+        const report = JSON.parse(stage.plan(next,edited));
+        if (trace) console.debug('Towers plan ' + JSON.stringify(report));
+        if (!report.accepted) return report;
+        const facts = report.rows.find(row => row.type==='facts');
+        const count = facts.pieces.length - input.placements.length;
+        if (edited || !fixed) {
+            fixed = {...facts,pieces:facts.pieces.slice(0,count)};
+            offers = indexOffers(source.offers,facts.offers);
+        }
+        confirmPlanFacts(facts,fixed,input.placements,offers);
+        plan = source;
+        accepted = input;
+        request = next;
+        notes = battleNotes(facts);
+        length = finish = state = undefined;
+        untold = [];
+        aim = chosen = undefined;
+        if (edited) unboost();
+        else spare?.plan?.(next,false);     // An opening display plans the last request.
+        return report;
+    }
+
+    async function begin() {
+        const mine = session;
+        try {
+            const source = plan ?? await fetchPlan();
+            api = await loadRuntime();
+            if (mine !== session) return;
+            if (!await open()) return;
+            const report = offer(source,accepted ?? source.compose([]),true);
+            if (!report.accepted) throw refused(report);
+            diagnostics(report.rows);
+            describe();
+            if (mode !== 'battle') setMode('plan');
+            showPlan();
+        } catch (error) {
+            if (mine === session || stage) fail(error);
+        }
+    }
+
+    async function fetchPlan() {
+        const found = new Map();
+        const source = await loadPlan(missions,key,async path => {
+            const bytes = await readBytes(path,life.signal);
+            found.set(path,bytes);
+            return bytes;
+        });
+        const decoder = new TextDecoder();
+        texts = Array.from(found,([path,bytes]) => ({path,text:decoder.decode(bytes)}));
+        return source;
+    }
+
+    function address(plan) {
+        const url = new URL(location.href);
+        url.searchParams.set('plan',plan);
+        return url;
+    }
+
+    // Change mission without loading the page, the runtime or a device again.
+    async function visit(next, push = true) {
+        if (next===key && plan) return;
+        key = next;
+        plan = accepted = fixed = offers = selected = aim = chosen = request = undefined;
+        length = finish = state = undefined;
+        untold = [];
+        editor?.dispose();
+        editor = undefined;
+        $('source').open = false;
+        $('prior').textContent = '';
+        clock.pause();
+        clock.seek(0);
+        look(inspection(1,.5,.5,camera.aspect),fullScreen.active ? 'fill' : 'fit');
+        const {title} = menu();
+        setMode('loading');
+        veil(title,'Preparing the map');
+        if (push) {
+            history.pushState(null,'',address(key));
+        }
+        const mine = ++session;
+        if (!stage) return begin();
+        try {
+            const source = await fetchPlan();
+            // The veil paints before the catalogue keeps the page busy.
+            await new Promise(resolve => setTimeout(resolve,30));
+            if (mine !== session) return;
+            const report = offer(source,source.compose([]),true);
+            if (!report.accepted) throw refused(report);
+            diagnostics(report.rows);
+            describe();
+            setMode('plan');
+            showPlan();
+        } catch (error) {
+            if (mine === session) fail(error);
+        }
+    }
+
+    function menu() {
+        const listed = choices.filter(choice => choice.key!=='crossing' || key==='crossing');
+        const at = listed.findIndex(choice => choice.key===key);
+        if (at < 0) throw Error('Select exactly one mission.');
+        const address = choice => './mission.html?' + new URLSearchParams({...Object.fromEntries(query),plan:choice.key});
+        $('mission').replaceChildren(...listed.map(choice => new Option(choice.title,choice.key,false,choice.key===key)));
+        for (const [id,step] of [['previous',-1],['following',1],['next',1]]) {
+            const choice = listed[(at+step+listed.length)%listed.length];
+            $(id).href = address(choice);
+            $(id).title = choice.title;
+            $(id).onclick = event => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                void visit(choice.key);
+            };
+            if (id==='next') $(id).textContent = 'Next: ' + choice.title;
+            $(id).hidden = listed.length < 2;
+        }
+        document.title = listed[at].title + ' · Towers';
+        text($('caption').querySelector('b'),listed[at].title);
+        return listed[at];
+    }
+
+    // ── One animation frame ─────────────────────────────────────────
+    function turn(now) {
+        requestAnimationFrame(turn);
+        if (document.hidden || !stage) return;
+        const at = visible(now);
+        try {
+            const moment = hold?.drawing ? hold.at : mode==='battle' ? clock.tick(at) : undefined;
+            const pose = hold?.drawing ? [1,.5,.5] : camera.pose;
+            const raw = stage.frame(moment,...pose);
+            if (raw) observe(JSON.parse(raw),now);
+        } catch (error) { return stopped(error); }
+        if (spare?.stage) follow(now);
+        if (hold && !hold.drawing && --hold.wait <= 0) {
+            hold.drawing = true;
+            stage.set_shaders(fast.slots,fast.source);
+        }
+        if (mode==='battle') transport();
+        frameRate(now);
+    }
+
+    function observe(rows, now) {
+        if (trace) console.debug('Towers rows ' + JSON.stringify(rows));
+        for (const row of rows) switch (row.type) {
+        case 'rewind':
+            finish = undefined;
+            untold = [];
+            notes = battleNotes({...fixed,pieces:[...fixed.pieces,...accepted.placements.map(({key,x,y}) =>
+                ({name:offers.get(key).detail.name,cells:[[x,y]]}))]});
+            break;
+        case 'delivery':
+            // A fault leaves no battle to report on.
+            state = row.state ?? state;
+            untold.push({...row,state});
+            break;
+        case 'picture': actors = row.details; break;
+        case 'offered': case 'repainted':
+            pictured++;
+            if (hold?.drawing) hold.number = row.number;
+            else {
+                if (row.type==='offered') tell();
+                if (shown !== camera) lay();
             }
+            break;
+        case 'verified':
+            verified.push(now);
+            if (hold && row.number >= hold.number) release();
+            else if (!hold && !$('veil').hidden) {
+                veil();
+                afterFirst();
+            }
+            break;
+        case 'finished': case 'cutoff': finish = row; break;
+        case 'broken':
+            clock.pause();
+            diagnostics([],row.reason);
+            finish = {type:'broken'};
+            break;
         }
     }
 
-    const nameFor = key => offers.get(key).detail.name;
-    const short = offer => BigInt(offer.price) - BigInt(accepted.remaining);
-    function hint() {
-        const gesture = precise() ? 'Tap to aim, then choose Place.' : 'Tap an open cell or use arrows and Enter.';
-        return nameFor(selected.key) + ' · ' + selected.price + '. ' + gesture;
+    // Counters and notes describe the picture just sent to the display.
+    function tell() {
+        if (!state) return;
+        counters(state);
+        if (mode==='plan') return guide();
+        let lines = {};
+        for (const row of untold.splice(0)) lines = notes(row,actors);
+        for (const [id,line] of Object.entries(lines)) text($(id),line);
     }
-    function select(offer) {
-        if (!ready()) return;
-        disarm();
-        if (short(offer) > 0n) {
-            status('ready', nameFor(offer.key) + ' costs ' + offer.price +
-                '. You need ' + short(offer) + ' more.', true);
-            return;
+
+    function frameRate(now) {
+        while (verified.length && now - verified[0] > 1000) verified.shift();
+        const moving = mode==='battle' && clock.playing;
+        const line = !$('show-fps').checked ? '' : moving ? verified.length + ' fps' : '';
+        text($('fps'),line);
+        if ($('settings').hidden || !canvas) return;
+        text($('display'),[stage.backend(),canvas.width + ' × ' + canvas.height,
+            boost==='ready' ? 'Hybrid' : 'Interpreter'].join(' · '));
+    }
+
+    // ── Playing ─────────────────────────────────────────────────────
+    const icons = {
+        play:'<svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>',
+        pause:'<svg class="i" viewBox="0 0 24 24"><path d="M6 5h4.2v14H6zM13.8 5H18v14h-4.2z"/></svg>',
+    };
+    function transport() {
+        const {time,playing} = clock;
+        const slider = $('seek'), seconds = time/1000, whole = length?.seconds || 1;
+        const label = playing || (scrubbing && resume) ? 'Pause' : 'Play';
+        const button = $('play');
+        if (button.getAttribute('aria-label') !== label) {
+            button.setAttribute('aria-label',label);
+            button.innerHTML = icons[label.toLowerCase()];
         }
-        selected = offer;
-        for (const button of $('offers').children)
-            button.setAttribute('aria-pressed',String(button.dataset.key === selected.key));
-        status('ready',hint());
+        if (!scrubbing) slider.value = seconds;
+        slider.style.setProperty('--at',(100*Math.min(1,seconds/whole)).toFixed(2) + '%');
+        slider.setAttribute('aria-valuetext',minutes(seconds) + ' of ' + minutes(whole));
+        text($('time').firstChild,minutes(seconds));
+        text($('time').lastChild,' / ' + minutes(whole));
+        const over = !!finish && time >= clock.end && !scrubbing;
+        if ($('result').hidden === over) result(over);
     }
+
+    function result(over) {
+        const card = $('result');
+        card.hidden = !over;
+        if (!over) return;
+        const won = finish.result==='Victory', lost = finish.result==='Defeat';
+        const {lives} = state;
+        card.toggleAttribute('data-loss',!won);
+        text(card.querySelector('strong'),won ? 'Victory' : lost ? 'Defeat' :
+            finish.type==='broken' ? 'The battle stopped' : 'Undecided');
+        text(card.querySelector('p'),finish.type==='broken' ? 'See the mission diagnostics.' :
+            (won || lost ? '' : 'Time ran out · ') + (Number(lives)===1 ? '1 life' : lives + ' lives') + ' left · ' + minutes(length.seconds));
+        $('prior').textContent = 'Last battle · ' + card.querySelector('strong').textContent + ' · ' +
+            card.querySelector('p').textContent;
+        fullScreen.show();
+    }
+
+    // Ticks on the slider: a new round is pale, a lost life is red.
+    function marks() {
+        const tick = (at,colour) => {
+            const p = (100*at/length.seconds).toFixed(2);
+            return `linear-gradient(90deg,transparent calc(${p}% - 1px),${colour} 0 calc(${p}% + 1px),transparent 0)`;
+        };
+        const lines = [...(length.losses ?? []).map(at => tick(at,'#ff9f8d')),
+            ...(length.rounds ?? []).filter(at => at > 0).map(at => tick(at,'#ffffffb0'))];
+        if (length.seconds > 0 && lines.length) $('seek').style.setProperty('--marks',lines.join(','));
+        else $('seek').style.removeProperty('--marks');
+    }
+
+    function rehearse() {
+        if (length) return;
+        length = JSON.parse(stage.rehearse());
+        clock.end = length.seconds*1000;
+        $('seek').max = String(length.seconds);
+        marks();
+    }
+
+    function start() {
+        if (mode!=='plan' || hold) return;
+        rehearse();
+        clearAim();
+        clock.seek(0);
+        clock.play();
+        setMode('battle');
+    }
+    function restart() {
+        if (mode!=='battle') return;
+        clock.seek(0);
+        clock.play();
+        fullScreen.show();
+    }
+    function toggle() {
+        if (mode!=='battle' || hold) return;
+        if (clock.playing) clock.pause();
+        else {
+            if (clock.time >= clock.end) clock.seek(0);
+            clock.play();
+        }
+        fullScreen.show();
+    }
+    function seek(ms) {
+        if (mode!=='battle') return;
+        clock.seek(Math.min(clock.end,Math.max(0,ms)));
+        fullScreen.show();
+    }
+    function revise() {
+        if (mode!=='battle') return;
+        clock.pause();
+        setMode('plan');
+        showPlan();
+    }
+
+    const slider = $('seek');
+    function grab() {
+        if (scrubbing) return;
+        scrubbing = true;
+        resume = clock.playing;
+        clock.pause();
+    }
+    function drop() {
+        if (!scrubbing) return;
+        scrubbing = false;
+        if (resume && clock.time < clock.end) clock.play();
+    }
+    slider.addEventListener('pointerdown',grab);
+    slider.addEventListener('input',() => {
+        const held = scrubbing;
+        grab();
+        seek(slider.valueAsNumber*1000);
+        // A key press has no release of its own here.
+        if (!held && !slider.matches(':active')) drop();
+    });
+    for (const name of ['pointerup','pointercancel','change','blur']) slider.addEventListener(name,drop);
+    $('rate').replaceChildren(...rates.map(rate => new Option(rate + '×',rate,rate===1,rate===1)));
+    $('rate').onchange = event => clock.setRate(Number(event.target.value));
+    $('play').onclick = toggle;
+    $('restart').onclick = $('again').onclick = restart;
+    $('edit').onclick = $('revise').onclick = revise;
+    $('start').onclick = start;
+    $('retry').onclick = () => { veil('Loading mission'); void begin(); };
+    $('mission').onchange = event => visit(event.target.value);
+
+    // ── Planning ────────────────────────────────────────────────────
+    const detail = key => offers.get(key).detail;
+    const short = offer => BigInt(offer.price) - BigInt(accepted.remaining);
 
     function describe() {
-        document.title = fixed.name + ' · Towers';
-        $('title').textContent = fixed.name;
+        text($('goal'),plan.intent);
+        for (const id of ['round','enemies','lives']) text($(id),'—');
         const seconds = (Number(plan.samples)-1)/60;
-        $('goal').textContent = plan.intent;
-        $('limit').textContent = fixed.lanes + (fixed.lanes === 1 ? ' lane' : ' lanes') +
-            ' · Sample limit ' + seconds + ' s';
-        const locks = fixed.pieces.map((p,i) => (i+1) + '. ' + p.name + ' ' + p.cells.map(([x,y]) => '('+x+', '+y+')').join(' & '));
-        const enemies = fixed.stationary.map(({wave},i) => 'E' + (i+1) + ' · Enemy ' + (i+1) +
-            (active.state.fixed[i] !== null ? ' is present.' : ' appears in round ' + (wave+1) + '.'));
-        $('guide').textContent = enemies.join(' ') + ' ' + (locks.length ? 'Locked (dashed) · ' + locks.join(', ') + '. ' : '') +
-            (fixed.blocks.length || fixed.terrain.length ? '× marks obstacles. A number shows when a block clears. ' : '') +
-            '➤ Entry · ◆ Exit. Numbers show your additions. Keep the lanes open.';
+        text($('limit'),plural(fixed.lanes,'lane') + ' · Sample limit ' + seconds + ' s');
+        selected = plan.offers.find(offer => offer.key===selected?.key) ?? plan.offers[0];
     }
 
-    function showList() {
-        const {placements,remaining,budget,key} = accepted;
-        $('balance').textContent = remaining + ' / ' + budget + ' left';
-        $('orders').replaceChildren(...placements.map((item,i) => {
-            const {offer,detail} = offers.get(item.key);
-            const li = node('li', (i+1) + '. ' + detail.name + ' ' + position(item) + ' · ' + offer.price);
-            const button = node('button','Remove','remove');
-            const locate = node('button','Find','locate');
-            locate.setAttribute('aria-label','Locate addition ' + (i+1));
-            button.setAttribute('aria-label','Remove addition ' + (i+1));
-            li.append(button,locate);
-            return li;
-        }));
-        $('command').textContent = ['node scripts/plan_mission.mjs',key,...placements.map(token)].join(' ');
-        $('command').dataset.revision = revision;
-        $('script').hidden = false;
-        $('offers').replaceChildren(...Array.from(offers.values(), ({offer,detail}) => {
-            const {name,range,footprint} = detail;
+    function guide() {
+        const locks = fixed.pieces.map((piece,i) => (i+1) + '. ' + piece.name + ' ' +
+            piece.cells.map(([x,y]) => '('+x+', '+y+')').join(' & '));
+        const enemies = fixed.stationary.map(({wave},i) => 'E' + (i+1) +
+            (state.fixed[i] !== null ? ' is present.' : ' appears in round ' + (wave+1) + '.'));
+        text($('guide'),enemies.join(' ') + ' ' + (locks.length ? 'Locked (dashed) · ' + locks.join(', ') + '. ' : '') +
+            (fixed.blocks.length || fixed.terrain.length ? '× marks obstacles. A number shows when a block clears. ' : '') +
+            '➤ Entry · ◆ Exit. Numbers show your towers. Keep the lanes open.');
+    }
+
+    function hint() {
+        const {offer,detail} = offers.get(selected.key);
+        return offer.role + ' Reach ' + detail.range + '.';
+    }
+
+    function showPlan(message, kind) {
+        const {placements,remaining,budget} = accepted;
+        text($('balance'),remaining + ' of ' + budget + ' left');
+        $('undo').disabled = $('clear').disabled = !placements.length;
+        $('offers').replaceChildren(...Array.from(offers.values(),({offer,detail}) => {
             const button = node('button');
-            button.dataset.key = offer.key;
-            button.setAttribute('aria-pressed',String(selected === offer));
+            button.setAttribute('aria-pressed',String(selected===offer));
             button.setAttribute('aria-disabled',String(short(offer) > 0n));
-            const line = node('span',name,'line');
-            line.append(node('span',offer.price + (short(offer)>0n ? ' · short '+short(offer) : ''),'price'));
-            button.append(line,node('small',offer.role),node('small','Reach ' + range + ' · ' + footprint.join(' × ')));
+            const line = node('span',undefined,'line');
+            line.append(node('span',detail.name),node('span',offer.price,'price'));
+            button.append(line,node('small',detail.kind + ' · reach ' + detail.range));
+            button.onclick = () => choose(offer);
             return button;
         }));
-        confirmed.mark = draw($('overlay'),view,fixed,placements);
+        $('orders').replaceChildren(...placements.map((item,i) => {
+            const li = node('li',(i+1) + '. ' + detail(item.key).name + ' ' + position(item));
+            const find = node('button','Find','quiet'), remove = node('button','Remove','quiet');
+            find.setAttribute('aria-label','Find tower ' + (i+1));
+            remove.setAttribute('aria-label','Remove tower ' + (i+1));
+            find.onclick = () => { bring([item.x,item.y]); pick(i); };
+            remove.onclick = () => dismiss(i);
+            li.append(find,remove);
+            return li;
+        }));
+        text($('command'),['node scripts/plan_mission.mjs',key,...placements.map(token)].join(' '));
+        $('script').hidden = false;
+        $('place').hidden = true;
+        say(message ?? hint(),kind);
+        if (shown) lay();
     }
 
-    function encode(source, request) {
-        const {display} = choices.find(choice => choice.key === request.key);
-        return JSON.stringify({...request,offered:source.offers.map(o => o.offered),display});
+    function choose(offer) {
+        selected = offer;
+        clearAim();
+        showPlan(short(offer) > 0n ? detail(offer.key).name + ' costs ' + offer.price + '. You need ' +
+            short(offer) + ' more.' : undefined,short(offer) > 0n ? 'refusal' : undefined);
     }
 
-    function disarm() {
-        // Invalidation also applies to a cell waiting on a camera receipt.
-        if (confirmed) confirmed.locate = undefined;
-        confirmed?.cancel();
-        confirmed?.mark();
-        aim = undefined;
-        $('aim').textContent = '';
-        $('place').disabled = true;
-    }
-
-    function focusCell(point, box = measure(confirmed.canvas), anchored = true) {
-        if (!ready() || !box) return;
-        const [x,y] = point;
-        const debt = short(selected);
-        const {range,name} = offers.get(selected.key).detail;
-        confirmed.mark(point,'aim',range/fixed.cell);
-        cursor = point;
-        aim = {point,box,anchored};
-        $('aim').textContent = name + ' ' + position({x,y}) + ' · ' + selected.price +
-            ' · ' + (debt > 0n ? debt + ' short' : -debt + ' left after');
-        $('place').disabled = !precise() || debt > 0n;
-        // A held confirmation of an older preview cannot buy the new one.
-        const target = aim;
-        action($('place'),() => { if (target === aim) confirmAim(); });
-    }
-
-    function confirmAim() {
-        if (!ready() || !aim || interrupted || contacts.size || document.hidden) return;
-        const {box,point:[x,y]} = aim;
-        const canvas = confirmed.canvas;
-        const [left,top,dx,dy] = view.layout(box.rect).cell(x,y);
-        if (!same(box,measure(canvas)) ||
-            !unobstructed(canvas,box,box.rect.left+left+dx/2,box.rect.top+top+dy/2)) {
-            disarm();
-            return status('ready','Bring the cell into view and aim again.',true);
-        }
-        if (short(selected)>0n) return select(selected);
-        edit([...accepted.placements.map(token), selected.key + '@' + x + ',' + y], [x,y]);
-    }
-
-    function show(hit, release, hover = false) {
-        // Travel from a picked cell to Place must not change the choice.
-        if (!ready() || (hover && precise() && aim?.anchored)) return;
-        if (!hit?.point) {
-            aim = undefined;
-            confirmed.mark();
-            $('aim').textContent = '';
-            $('place').disabled = true;
-            if (release) status('ready','Choose a cell inside the grid.',true);
-            return;
-        }
-        focusCell(hit.point,hit.box,!hover);
-        if (release && !precise()) confirmAim();
-    }
-
-    function cameraControls() {
-        const [scale] = camera.pose;
-        const mode = $('status').dataset.state;
-        $('camera').hidden = !['ready','checking','playing','result','cutoff'].includes(mode);
-        $('camera').setAttribute('aria-busy',String(!!active.adjusting));
-        $('pan').hidden = scale === 1;
-        $('scale').textContent = Math.round(scale*100)+'%';
-        $('closer').disabled = mode==='checking' || scale===maxScale;
-        $('wider').disabled = $('fit').disabled = mode==='checking' || scale===1;
-        for (const b of $('pan').querySelectorAll('button')) b.disabled = mode==='checking';
-        port.toggleAttribute('data-close',scale>1);
-    }
-
-    // A live player consumes the latest request on its own frame clock.
-    // Once it returns, there can be one outstanding display-only repaint.
-    async function settle(owner) {
-        if (!owner.display || owner.adjusting || owner.signal.aborted) return;
-        owner.adjusting = true;
-        if (owner===confirmed) {
-            $('overlay').hidden = true;
-            status('ready',hint());
-        } else cameraControls();
-        try {
-            do {
-                await owner.pending();
-                if (active!==owner || owner.signal.aborted) return;
-            } while (!owner.display.inspect(...camera.pose));
-            owner.adjusting = false;
-            if (owner===confirmed) {
-                view = projection(fixed,camera);
-                $('overlay').hidden = false;
-                owner.mark = draw($('overlay'),view,fixed,accepted.placements);
-                status('ready',hint());
-                if (owner.locate && !contacts.size && !interrupted && !document.hidden)
-                    focusCell(owner.locate);
-                owner.locate = undefined;
-            } else cameraControls();
-        } catch (error) {
-            owner.adjusting = false;
-            fail(owner,error);
+    // Draw the board for the camera of the picture on the display.
+    function lay() {
+        shown = camera;
+        const rect = {left:0,top:0,width:viewport.clientWidth,height:viewport.clientHeight};
+        const map = camera.rectangle(rect);
+        // The artwork ends at the map's edge. Cover what lies beyond. The picture still takes every touch there.
+        const beyond = [map.top,rect.width-map.left-map.width,rect.height-map.top-map.height,map.left]
+            .map(n => Math.max(0,n).toFixed(1) + 'px').join(' ');
+        if (margins !== beyond) $('margins').style.borderWidth = margins = beyond;
+        if (mode!=='plan' || !fixed) return;
+        view = projection(fixed,camera);
+        mark = draw(overlay,view,fixed,accepted.placements);
+        if (aim) mark(aim,'aim',detail(selected.key).range/fixed.cell);
+        else if (chosen !== undefined) {
+            const {key,x,y} = accepted.placements[chosen];
+            mark([x,y],'aim',detail(key).range/fixed.cell);
         }
     }
 
-    function navigate(next, locate) {
-        if (!active || active.signal.aborted || $('camera').hidden ||
-            $('status').dataset.state==='checking' || document.hidden || interrupted) return;
-        disarm();
-        active.locate = locate;
-        camera = next;
-        if (active===confirmed && camera.pose[0]>1)
-            $('precision').setAttribute('aria-pressed','true');
-        cameraControls();
-        void settle(active);
+    function clearAim() {
+        if (aim || chosen !== undefined) mark?.();
+        aim = chosen = undefined;
+        $('place').hidden = true;
     }
 
-    function zoomBy(delta) {
-        let anchor;
-        if (aim && ready()) {
-            const {rect} = aim.box;
-            const [x,y] = view.layout(rect).cell(...aim.point.map(i => i+.5));
-            anchor = [x/rect.width,y/rect.height];
-        }
-        navigate(camera.zoom(camera.pose[0]+delta,...(anchor ?? [])));
+    function act(label, fn, main) {
+        const button = $('place');
+        button.hidden = false;
+        button.classList.toggle('main',!!main);
+        text(button,label);
+        button.onclick = fn;
     }
 
-    $('closer').onclick = () => zoomBy(.5);
-    $('wider').onclick = () => zoomBy(-.5);
-    $('fit').onclick = () => navigate(inspection());
-    for (const button of $('pan').querySelectorAll('[data-step]')) {
-        const [dx,dy] = button.dataset.step.split(',').map(Number);
-        button.onclick = () => navigate(camera.pan(dx*.55,dy*.55));
+    function at(cell) {
+        return accepted.placements.findIndex(({x,y}) => x===cell[0] && y===cell[1]);
     }
 
-    function navigation(owner) {
-        const {canvas,signal} = owner;
-        let drag;
-        canvas.tabIndex = 0;
-        canvas.addEventListener('wheel', e => {
-            if (e.ctrlKey || e.metaKey || e.altKey || !e.deltaY || contacts.size ||
-                active!==owner || $('camera').hidden || $('status').dataset.state==='checking') return;
-            const box = measure(canvas);
-            if (!unobstructed(canvas,box,e.clientX,e.clientY)) return;
-            const {rect} = box;
-            const next = camera.pose[0] - Math.sign(e.deltaY)*.5;
-            if (next!==boundedScale(next)) return;
-            e.preventDefault();
-            navigate(camera.zoom(next,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height));
-        },{passive:false,signal});
-        canvas.addEventListener('keydown', e => {
-            if (active!==owner || e.ctrlKey || e.altKey || e.metaKey || contacts.size) return;
-            const pan = {ArrowLeft:[-.3,0],ArrowUp:[0,-.3],ArrowRight:[.3,0],ArrowDown:[0,.3]};
-            if (e.key==='+' || e.key==='=') zoomBy(.5);
-            else if (e.key==='-') zoomBy(-.5);
-            else if (e.key==='0') navigate(inspection());
-            else if (owner.stream==='play' && camera.pose[0]>1 && Object.hasOwn(pan,e.key))
-                navigate(camera.pan(...pan[e.key]));
-            else return;
-            e.preventDefault();
-        },{signal});
-        canvas.addEventListener('pointerdown', e => {
-            if (active!==owner || interrupted || !e.isPrimary || e.button!==0 ||
-                camera.pose[0]===1 || $('status').dataset.state==='checking') return;
-            const box = measure(canvas);
-            if (!unobstructed(canvas,box,e.clientX,e.clientY)) return;
-            canvas.setPointerCapture(e.pointerId);
-            drag = {id:e.pointerId,x:e.clientX,y:e.clientY,box,from:camera};
-        },{signal});
-        canvas.addEventListener('pointermove', e => {
-            if (!drag || drag.id!==e.pointerId) return;
-            if (interrupted || active!==owner || !same(drag.box,measure(canvas))) {
-                drag = undefined;
-                return;
-            }
-            const dx = drag.x-e.clientX, dy = drag.y-e.clientY;
-            if (!drag.moving && Math.hypot(dx,dy)<=6) return;
-            drag.moving = true;
-            navigate(drag.from.pan(dx/drag.box.rect.width,dy/drag.box.rect.height));
-        },{signal});
-        for (const event of ['pointerup','pointercancel','lostpointercapture'])
-            canvas.addEventListener(event,() => { drag = undefined; },{signal});
-        window.addEventListener('blur',() => { drag = undefined; },{signal});
+    function point(cell, touch) {
+        if (same(aim,cell)) return;
+        clearAim();
+        aim = cell;
+        const {name,range} = detail(selected.key), debt = short(selected);
+        mark?.(cell,'aim',range/fixed.cell);
+        const [x,y] = cell;
+        say(name + ' ' + position({x,y}) + ' · ' + (debt > 0n ? 'You need ' + debt + ' more.' :
+            selected.price + ' · ' + -debt + ' left after.' + (touch ? ' Tap again to place it.' : '')),debt > 0n ? 'refusal' : undefined);
+        if (touch && debt <= 0n) act('Place · ' + selected.price,() => place(cell),true);
     }
 
-    function moveTo(point) {
-        if (!ready() || interrupted || contacts.size || document.hidden) return;
-        const box = measure(confirmed.canvas);
-        if (!box) return;
-        const [left,top,dx,dy] = view.layout(box.rect).cell(...point);
-        const {rect,clip} = box;
-        if (rect.left+left >= clip.left && rect.left+left+dx <= clip.left+clip.width &&
-            rect.top+top >= clip.top && rect.top+top+dy <= clip.top+clip.height) {
-            return focusCell(point,box);
-        }
-        const [x,y] = view.cell(...point.map(i=>i+.5));
-        navigate(inspection(camera.pose[0],x/width,y/height),point);
+    function pick(index) {
+        clearAim();
+        chosen = index;
+        const {key,x,y} = accepted.placements[index];
+        const {offer,detail:{name,range}} = offers.get(key);
+        mark?.([x,y],'aim',range/fixed.cell);
+        say(name + ' ' + position({x,y}) + '. ' + offer.role);
+        act('Remove · +' + offer.price,() => dismiss(index));
     }
 
-    const middle = () => fixed.grid.map(n => Math.floor(n/2));
-    const step = change => moveTo((cursor ?? middle()).map((v,i) =>
-        Math.max(0,Math.min(fixed.grid[i]-1,v+change[i]))));
-    function bind() {
-        for (const button of $('offers').children)
-            action(button,() => select(offers.get(button.dataset.key).offer));
-        for (const [i,li] of Array.from($('orders').children).entries()) {
-            action(li.querySelector('.remove'),() => edit(accepted.placements.filter((_,n) => n !== i).map(token)));
-            action(li.querySelector('.locate'),() => {
-                const {x,y} = accepted.placements[i];
-                // Focus itself can start a redraw. Give it the intended cell first.
-                cursor = [x,y];
-                if (document.activeElement === confirmed.canvas) moveTo(cursor);
-                else confirmed.canvas.focus();
-            });
-        }
-        action($('precision'),() => {
-            disarm();
-            $('precision').setAttribute('aria-pressed',String(!precise()));
-            status('ready',hint());
-        });
-        for (const b of $('correction').querySelectorAll('[data-step]')) {
-            const [dx,dy] = b.dataset.step.split(',').map(Number);
-            action(b,() => step([dx,dy]));
-        }
-    }
-
-    function keyboard(owner) {
-        const {signal,canvas} = owner;
-        canvas.tabIndex = 0;
-        canvas.addEventListener('focus',() => {
-            if (ready() && !contacts.size) moveTo(cursor ?? middle());
-        },{signal});
-        const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-        canvas.addEventListener('keydown', e => {
-            if (!ready() || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-            if (Object.hasOwn(arrows,e.key)) {
-                e.preventDefault();
-                step(arrows[e.key]);
-            } else if (e.key==='Enter' || e.key===' ') {
-                e.preventDefault();
-                if (!e.repeat) confirmAim();
-            }
-        },{signal});
-    }
-
-    function start(stream) {
-        const canvas = node('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        canvas.setAttribute('aria-label', stream==='play' ? 'Battle in progress' :
-            'Tower grid. Tap to place or use the arrow keys and Enter.');
-        const current = active = attempt(++serial,stream,canvas);
-        navigation(current);
-        current.rows = [];
-        return current;
-    }
-
-    async function issue(current, source, input) {
-        const request = encode(source,input);
-        current.signal.throwIfAborted();
-        current.trace('request',request);
-        const submit = current.stream === 'play' ? api.play_plan : api.prepare_plan;
-        const tick = () => current.pending().then(now => [now,...camera.pose]);
-        const policy = await backend;
-        current.signal.throwIfAborted();
-        const owner = await openRenderer(policy, current.canvas, (canvas, webgpu) => {
-            canvas.dataset.backend = webgpu ? 'webgpu' : 'webgl2';
-            canvas.dataset.interpreter = interpreter;
-            return submit(canvas,tick,raw => observe(current,raw),request);
-        }, fresh => {
-            current.canvas = fresh;
-            navigation(current);
-        }, error => !current.signal.aborted && error?.name === 'RendererStartupError');
-        if (current.signal.aborted) return owner.free();
-        current.display = owner;
-    }
-
-    function publish(current, source, input, message) {
-        current.signal.throwIfAborted();
-        preparation(current);
-        const authored = fixed ?? current.facts;
-        const projected = projection(authored,camera);
-        const terms = offers ?? indexOffers(source.offers,authored.offers);
-        confirmPlanFacts(current.facts,authored,input.placements,terms);
-        const overlay = node('div');
-        overlay.id = 'overlay';
-        overlay.setAttribute('aria-hidden','true');
-
-        const previous = confirmed;
-        const focus = previous && document.activeElement === previous.canvas;
-        if (accepted && input !== accepted) revision++;
-        fixed = authored;
-        view = projected;
-        offers = terms;
-        plan = source;
-        selected ??= source.offers[0];
-        accepted = input;
-        confirmed = current;
-        $('board').replaceChildren(current.canvas,overlay);
-        describe();
-        counters(current.state);
-        diagnostics(current.rows,true);
-        showList();
-        const readyHere = () => ready() && current===confirmed && !interrupted && !document.hidden;
-        current.cancel = gestures(current.canvas,current.signal,readyHere,(...args) => view.hit(...args),show,disarm,() => {
-            if (current !== confirmed) return;
-            disarm();
-            current.mark = draw(overlay,view,fixed,accepted.placements);
-        });
-        keyboard(current);
-        status('ready',message ?? hint());
-        previous?.retire();
-        if (focus) current.canvas.focus({preventScroll:true});
-    }
-
-    function fail(current, error) {
-        if (current.signal.aborted) return;
-        current.trace('error',JSON.stringify(String(error)));
-        current.retire();
-        if (current.stream==='prepare') diagnostics(current.rows,true);
-        if (confirmed) confirmed.canvas.tabIndex = -1;
-        status('failed','Mission failed. ' + error +
-            (confirmed ? ' Still showing the last verified order. Retry to restore it.' : ''));
-    }
-
-    async function edit(tokens, point) {
-        if (!ready()) return;
+    function change(tokens, message, cell) {
+        if (mode!=='plan' || !stage) return;
         let input;
         try { input = plan.compose(tokens); }
-        catch (error) { return status('ready',String(error),true); }
-        disarm();
-        const current = start('prepare');
-        const label = point ? position({x:point[0],y:point[1]}) + ' · ' : '';
-        status('checking',label + 'Checking placement…');
+        catch (error) { return say(String(error.message ?? error),'refusal'); }
+        let report;
+        try { report = offer(plan,input,false); }
+        catch (error) { return stopped(error); }
+        if (report.accepted) {
+            diagnostics(report.rows);
+            return showPlan(message,'good');
+        }
+        const denied = report.rows.find(row => row.type==='setup' && row.placement);
+        clearAim();
+        if (cell) mark?.(cell,'refused');
+        if (!denied) diagnostics(report.rows,report.error);
+        say(denied ? reason(denied.placement,fixed,report.error) : report.error,'refusal');
+    }
+
+    function place(cell) {
+        if (short(selected) > 0n) return choose(selected);
+        const [x,y] = cell;
+        const {name} = detail(selected.key);
+        change([...accepted.placements.map(token),token({key:selected.key,x,y})],name + ' ' + position({x,y}) + ' placed.',cell);
+    }
+    function dismiss(index) {
+        const {key} = accepted.placements[index];
+        change(accepted.placements.filter((_,i) => i!==index).map(token),
+            detail(key).name + ' removed. ' + offers.get(key).offer.price + ' refunded.');
+    }
+    $('undo').onclick = () => dismiss(accepted.placements.length-1);
+    $('clear').onclick = () => change([],'Every tower removed.');
+
+    // ── Camera, touch and keys ──────────────────────────────────────
+    function look(next, kind = 'free') {
+        framing = kind;
+        camera = next;
+        const [scale] = camera.pose;
+        theatre.toggleAttribute('data-close',scale > 1);
+        text($('scale'),Math.round(scale*100) + '%');
+        $('closer').disabled = scale >= maxScale;
+        $('wider').disabled = scale <= 1;
+        const whole = scale > 1 || camera.cover < 1.02;
+        $('frame').hidden = scale <= 1 && camera.cover < 1.02;
+        text($('frame'),whole ? 'Fit' : 'Fill');
+        $('frame').setAttribute('aria-label',whole ? 'Show the whole map' : 'Fill the screen');
+    }
+    const zoom = (factor,u,v) => look(camera.zoom(Math.min(maxScale,Math.max(1,camera.pose[0]*factor)),u,v));
+    function reframe(u, v) {
+        // One control: the whole map, or the map filling the view.
+        if (camera.pose[0] > 1) look(inspection(1,.5,.5,camera.aspect),'fit');
+        else if (camera.cover >= 1.02) look(camera.zoom(camera.cover,u,v),'fill');
+        else look(camera.zoom(2,u,v));
+    }
+    $('frame').onclick = () => reframe();
+    $('closer').onclick = () => zoom(1.25);
+    $('wider').onclick = () => zoom(.8);
+
+    const box = () => viewport.getBoundingClientRect();
+    function cellAt(event) {
+        return view?.hit(box(),event.clientX,event.clientY) ?? null;
+    }
+
+    function listen() {
+        listening?.abort();
+        listening = new AbortController();
+        const {signal} = listening;
+        gestures(canvas,{
+            camera:() => camera,
+            move:next => { if (next!==camera) look(next); },
+            viewport:box,
+            enabled:() => !hold && (mode==='plan' || mode==='battle'),
+            tap(event,count) {
+                if (mode==='battle') {
+                    if (count===2) {
+                        const {left,top,width,height} = box();
+                        return reframe((event.clientX-left)/width,(event.clientY-top)/height);
+                    }
+                    if (!fullScreen.woke) fullScreen.rest();
+                    return;
+                }
+                const cell = cellAt(event);
+                if (!cell) {
+                    clearAim();
+                    return say('Choose a cell inside the grid.','refusal');
+                }
+                const own = at(cell);
+                if (own >= 0) return pick(own);
+                if (event.pointerType==='mouse' || same(aim,cell)) return place(cell);
+                point(cell,true);
+            },
+            hover(event) {
+                if (mode!=='plan' || chosen !== undefined) return;
+                const cell = cellAt(event);
+                if (cell && at(cell) < 0) point(cell);
+                else clearAim();
+            },
+        },signal);
+        canvas.addEventListener('pointerleave',() => { if (mode==='plan' && $('place').hidden) clearAim(); },{signal});
+        canvas.addEventListener('keydown',event => {
+            if (mode!=='plan' || event.ctrlKey || event.altKey || event.metaKey) return;
+            const step = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+            if (step) {
+                const from = aim ?? (chosen !== undefined ? [accepted.placements[chosen].x,accepted.placements[chosen].y] :
+                    fixed.grid.map(n => Math.floor(n/2)));
+                const cell = aim || chosen !== undefined ? from.map((v,i) => Math.max(0,Math.min(fixed.grid[i]-1,v+step[i]))) : from;
+                bring(cell);
+                if (at(cell) >= 0) pick(at(cell));
+                else point(cell,true);
+            } else if (event.key==='Enter' || event.key===' ') {
+                if (event.repeat) return;
+                if (aim) place(aim);
+                else if (chosen !== undefined) dismiss(chosen);
+            } else if (event.key==='Escape' && (aim || chosen !== undefined)) {
+                clearAim();
+                event.stopPropagation();
+            } else return;
+            event.preventDefault();
+        },{signal});
+    }
+
+    // Pan only when the cell is out of view.
+    function bring(cell) {
+        const {width,height} = box();
+        const [left,top,w,h] = projection(fixed,camera).layout({left:0,top:0,width,height}).cell(...cell);
+        if (left >= 0 && top >= 0 && left+w <= width && top+h <= height) return;
+        look(camera.pan((left+w/2)/width-.5,(top+h/2)/height-.5));
+    }
+
+    document.addEventListener('keydown',event => {
+        if (event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return;
+        const {target} = event;
+        if (event.key==='Escape') {
+            if (!$('settings').hidden) return settings(false);
+            if (fullScreen.active && !document.fullscreenElement) return fullScreen.leave();
+        }
+        if (target.closest?.('input:not(#seek),select,textarea,[contenteditable]')) return;
+        const pressed = target.closest?.('button,a,summary');
+        const sample = 1000/60;
+        const step = ms => { clock.pause(); seek(clock.time+ms); };
+        const action = {
+            ' ':() => { if (pressed || mode!=='battle') return false; toggle(); },
+            f:() => { fullScreen.toggle(); }, r:restart,
+            '+':() => zoom(1.25), '=':() => zoom(1.25), '-':() => zoom(.8), 0:() => look(inspection(1,.5,.5,camera.aspect),'fit'),
+            ArrowLeft:() => { if (mode!=='battle' || target===slider) return false; seek(clock.time-1000); },
+            ArrowRight:() => { if (mode!=='battle' || target===slider) return false; seek(clock.time+1000); },
+            ',':() => step(-sample), '.':() => step(sample),
+        }[event.key.length===1 ? event.key.toLowerCase() : event.key];
+        if (action && action() !== false) event.preventDefault();
+        fullScreen.show();
+    });
+
+    // ── Full screen and size ────────────────────────────────────────
+    function resolutions() {
+        const list = $('resolution'), mine = fullScreen.active ? 'full' : 'page';
+        const [w,h] = native;
+        list.replaceChildren(...shares.map(part => new Option(Math.round(part*100) + '% · ' +
+            Math.round(w*part) + ' × ' + Math.round(h*part),part,false,part===share[mine])));
+    }
+    $('resolution').onchange = event => {
+        share[fullScreen.active ? 'full' : 'page'] = Number(event.target.value);
+        resize();
+    };
+
+    function resize() {
+        if (!stage) return;
+        const [w,h] = backing();
+        stage.resize(w,h);
+        spare?.stage?.resize(w,h);
+    }
+
+    function fit(pixels) {
+        native = pixels;
+        // On the page, start near one pixel per CSS pixel, as the gallery does.
+        share.page ??= shares.reduce((best,part) =>
+            Math.abs(part-1/devicePixelRatio) < Math.abs(best-1/devicePixelRatio) ? part : best);
+        const {width,height} = box(), aspect = width/height;
+        if (Math.abs(aspect-camera.aspect) > 1e-6 || framing!=='free') {
+            const next = camera.reshape(aspect);
+            look(framing==='fill' ? inspection(next.cover,...camera.pose.slice(1),aspect) :
+                framing==='fit' ? inspection(1,.5,.5,aspect) : next,framing);
+        }
+        resolutions();
+        resize();
+        if (shown) lay();
+    }
+    watchPixels(viewport,fit);
+    $('enter').onclick = fullScreen.enter;
+    $('leave').onclick = fullScreen.leave;
+    window.addEventListener('popstate',() => {
+        const next = new URLSearchParams(location.search).get('plan') ?? selections[0];
+        if (next && next!==key) void visit(next,false);
+    });
+
+    function settings(open) {
+        $('settings').hidden = !open;
+        $('gear').setAttribute('aria-expanded',String(open));
+        fullScreen.show();
+    }
+    $('gear').onclick = () => settings($('settings').hidden);
+    viewport.addEventListener('pointerdown',() => { if (!$('settings').hidden) settings(false); },true);
+
+    // ── Shaders ─────────────────────────────────────────────────────
+    // The gallery's Auto rule. The interpreter draws at once. Where the
+    // browser can compile without holding up the page, Hybrid is prepared on
+    // a second display and takes over when it is ready. Elsewhere Auto stays
+    // with the interpreter, and only a choice of Hybrid may pause to compile.
+    async function afterFirst() {
+        const choice = $('shaders').value;
+        if (choice==='interpreter' || boost!=='idle') return boosted();
+        const {canCompileLive} = await loadCompiler();
+        if (boost!=='idle' || !stage) return;
+        if (canCompileLive(stage.backend(),navigator.userAgent,globalThis.GPUDevice?.prototype)) return warm();
+        if (choice==='hybrid') return prepare();
+        boosted();
+    }
+
+    function boosted() {
+        const auto = $('shaders').value==='auto';
+        text($('shader-note'),boost==='unavailable' ? 'Hybrid did not work here. The interpreter draws this mission.' :
+            boost==='warming' ? 'Interpreter active · Preparing Hybrid' :
+            auto && boost==='idle' ? 'Interpreter active · Hybrid needs a short pause in this browser.' : '');
+        theatre.toggleAttribute('data-fast',boost==='ready');
+    }
+
+    // New mission texts can bring other shader programs.
+    function unboost() {
+        if (boost==='ready') stage.set_shaders(0,fast.source);
+        if (spare) spare.stale = true;
+        hold = undefined;
+        boost = 'idle';
+        boosted();
+        veil('Preparing the map');
+    }
+
+    // Compile here, behind a cover. The shaders suit the busiest moment.
+    function prepare() {
+        if (hold || boost==='ready' || !stage || !state) return;
+        rehearse();
+        hold = {at:length.busiest*1000, resume:clock.playing, wait:3, number:Infinity};
+        clock.pause();
+        settings(false);
+        veil('Compiling Hybrid shaders');
+    }
+    function release() {
+        const {resume} = hold;
+        hold = undefined;
+        boost = 'ready';
+        boosted();
+        veil();
+        shown = undefined;
+        if (resume) clock.play();
+    }
+    $('shaders').onchange = event => {
+        if (hold || !stage) return;
+        const choice = event.target.value;
+        if (choice==='interpreter') {
+            if (boost==='ready') stage.set_shaders(0,fast.source);
+            if (spare) spare.stale = true;
+            boost = 'idle';
+            return boosted();
+        }
+        if (boost==='ready' || boost==='warming') return;
+        boost = 'idle';
+        void afterFirst();
+    };
+
+    async function warm() {
+        if (spare) return;
+        const mine = session;
+        boost = 'warming';
+        boosted();
+        const {enableAsyncPipelines} = await loadCompiler();
+        if (mine !== session || boost!=='warming') return;
+        const under = surface('spare');
+        const next = spare = {canvas:under, phase:'opening', number:Infinity};
+        under.dataset.backend = 'webgpu';
+        under.dataset.interpreter = interpreter;
+        const getContext = under.getContext.bind(under);
+        let device, context;
+        under.getContext = (name,...args) => {
+            context = getContext(name,...args);
+            const configure = context.configure.bind(context);
+            context.configure = options => { configure(options); device = options.device; };
+            return context;
+        };
+        viewport.prepend(under);
         try {
-            await issue(current,plan,input);
-            if (current.signal.aborted) return;
-            publish(current,plan,input,point ? label + nameFor(selected.key) + ' added.' :
-                'Plan updated. Full cost refunded.');
+            const opened = await api.open_stage(under);
+            delete under.getContext;
+            if (context) delete context.configure;
+            if (next!==spare) return opened.free();
+            next.stage = opened;
+            opened.resize(...backing());
+            next.plan = (request,edited) => opened.plan(request,edited);
+            enableAsyncPipelines(device);
+            opened.set_shaders(fast.slots,fast.source);
+            opened.plan(request,true);
+            rehearse();
+            next.at = length.busiest*1000;
+            next.phase = 'warming';
         } catch (error) {
-            if (current.signal.aborted) return;
-            const denied = current.rows.find(r => r.type==='setup' && r.placement);
-            if (!denied) return fail(current,error);
-            current.trace('error',JSON.stringify(String(error)));
-            diagnostics(current.rows,true);
-            current.retire();
-            active = confirmed;
-            confirmed.mark(point,'refused');
-            status('ready',label + reason(denied.placement,fixed,error),true);
+            if (next===spare) dismantle(error);
         }
     }
 
-    async function begin(play, clear = false) {
-        active?.retire();
-        confirmed?.retire();
-        confirmed = aim = cursor = undefined;
-        $('precision').setAttribute('aria-pressed',String(camera.pose[0]>1));
-        $('aim').textContent = '';
-        const current = start(play ? 'play' : 'prepare');
-        const {signal,canvas} = current;
-        $('board').replaceChildren(canvas);
-        $('guide').textContent = '';
-        $('battle').hidden = true;
-        $('logbook').open = false;
-        for (const line of $('battle').querySelectorAll('p')) line.textContent = '';
-        $('prior').textContent = prior ?? '';
-        $('prior').hidden = !prior;
-        diagnostics([],true);
-        for (const id of ['time','round','enemies','lives']) $(id).textContent = '—';
-        status(play ? 'starting' : 'loading',play ? 'Starting battle…' : 'Preparing the map…');
+    // Drive the second display until it shows the same moment as the first.
+    function follow() {
         try {
-            if (selections.length !== 1 || !selections[0]) throw Error('Select exactly one mission.');
-            const source = plan ?? await loadPlan(missions,selections[0],path => readBytes(path,signal));
-            signal.throwIfAborted();
-            if (!api) {
-                const bindings = await import('./demos-pkg/towers_demos.js?v=eb33656d470555ea6da72bf8ed3fc1482e6397ecbbfbbcb878cc02fa139d2153');
-                signal.throwIfAborted();
-                await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=eb33656d470555ea6da72bf8ed3fc1482e6397ecbbfbbcb878cc02fa139d2153', import.meta.url)});
-                signal.throwIfAborted();
-                api = bindings;
+            const joining = spare.phase==='joining';
+            const moment = joining ? mode==='battle' ? clock.time : undefined : spare.at;
+            const raw = spare.stage.frame(moment,...(joining ? camera.pose : [1,.5,.5]));
+            if (!raw) return;
+            const rows = JSON.parse(raw);
+            for (const [i,row] of rows.entries()) {
+                if (row.type==='offered' || row.type==='repainted') spare.number = Math.min(spare.number,row.number);
+                if (row.type!=='verified' || row.number < spare.number) continue;
+                // Ending a display while it compiles stalls every other one.
+                if (spare.stale) return dismantle();
+                if (joining) {
+                    changeOver();
+                    return observe(rows.slice(i+1),performance.now());
+                }
+                spare.phase = 'joining';
+                spare.number = Infinity;
+                break;
             }
-            const input = accepted && !clear ? accepted : source.compose([]);
-            await issue(current,source,input);
-            if (signal.aborted) return;
-            if (!play) return publish(current,source,input);
-            const finish = current.finish;
-            if (finish.type === 'cutoff') status('cutoff','Still undecided at the sample limit · ' + finish.reached + ' s');
-            else status('result',finish.result + ' · ' + $('time').textContent);
-            prior = 'Previous battle · '+$('status').textContent+' · Lives '+current.state.lives;
-            current.canvas.setAttribute('aria-label',$('status').textContent);
-            void settle(current);
-        } catch (error) { fail(current,error); }
+        } catch (error) { dismantle(error); }
     }
 
-    document.addEventListener('visibilitychange',() => {
-        if (!document.hidden && ready()) {
-            status('ready',$('status').textContent,$('status').hasAttribute('data-refusal'));
-        } else if (document.hidden && $('status').dataset.state === 'checking') {
-            active.retire();
-            active = confirmed;
-            status('ready','Edit cancelled. Your previous order is unchanged.');
+    function changeOver() {
+        const old = {stage,canvas};
+        ({stage,canvas} = spare);
+        spare = undefined;
+        canvas.className = '';
+        canvas.tabIndex = 0;
+        listen();
+        shown = undefined;
+        look(camera.pan(0,0),framing);
+        old.stage.free();
+        old.canvas.remove();
+        boost = 'ready';
+        boosted();
+    }
+
+    function dismantle(error) {
+        if (trace && error) console.debug('Towers spare ' + error);
+        const stale = spare?.stale;
+        try { spare?.stage?.free(); } catch { /* It has already stopped. */ }
+        spare?.canvas.remove();
+        spare = undefined;
+        boost = stale ? 'idle' : 'unavailable';
+        boosted();
+        if (stale) void afterFirst();
+    }
+
+    // ── The mission's own text ──────────────────────────────────────
+    const encoder = new TextEncoder();
+    async function compile() {
+        const mine = editor, files = editor.files();
+        const byPath = new Map(files.map(file => [file.path,file.text]));
+        let source;
+        try { source = await loadPlan(missions,key,path => encoder.encode(byPath.get(path))); }
+        catch (error) { return mine.report(messages([],String(error.message ?? error))); }
+        if (editor !== mine) return;
+        if (!stage) return mine.report(messages([],'The display is not ready.'));
+        const kept = accepted.placements.map(token);
+        let input, note = '';
+        try { input = source.compose(kept); }
+        catch { input = source.compose([]); note = 'Your towers no longer fit the budget, so the plan is empty.'; }
+        let report = offer(source,input,true);
+        if (!report.accepted && input.placements.length && report.rows.some(row => row.type==='setup' && row.placement)) {
+            note = 'Your towers no longer fit the map, so the plan is empty.';
+            report = offer(source,source.compose([]),true);
         }
+        const result = messages(report.rows,report.error);
+        if (report.accepted) result.problem = {severity:'note',message:'Mission compiled. ' + note,place:'',line:null,column:null};
+        mine.report(result);
+        if (report.accepted) {
+            texts = files;
+            clock.pause();
+            clock.seek(0);
+            describe();
+            setMode('plan');
+            showPlan(note || 'Mission compiled.',note ? 'refusal' : 'good');
+            diagnostics(report.rows);
+        }
+    }
+    $('source').addEventListener('toggle',() => {
+        if (!$('source').open || editor || !texts) return;
+        const revert = node('button','Undo changes');
+        revert.title = 'Back to the last mission that compiled';
+        revert.onclick = () => { editor.setFiles(texts); editor.report(messages([])); };
+        $('editor').replaceChildren(revert);
+        editor = createRonEditor($('editor'),{files:texts,compile,active:() => $('source').open});
     });
-    window.addEventListener('pagehide', () => {
-        generation++;
-        active?.retire();
-        confirmed?.retire();
+
+    // ── Life of the page ────────────────────────────────────────────
+    window.addEventListener('pagehide',() => { clock.pause(); close(); });
+    window.addEventListener('pageshow',event => {
+        if (!event.persisted) return;
+        veil('Restoring the display');
+        void begin();
     });
-    window.addEventListener('pageshow', e => { if (e.persisted) begin(false); });
-    begin(false);
+    try {
+        if (selections.length > 1 || selections.some(name => !choices.some(choice => choice.key===name)))
+            throw Error('Select exactly one mission.');
+        key = selections[0] ?? choices.find(choice => choice.key!=='crossing').key;
+        // Fetch the player while the mission's text arrives.
+        loadRuntime().catch(() => {});
+        const {title} = menu();
+        veil(title,'Preparing the map');
+        // The first battle can ask for its size before the watcher tells it.
+        fit([viewport.clientWidth,viewport.clientHeight].map(n => Math.round(n*devicePixelRatio)));
+        requestAnimationFrame(turn);
+        void begin();
+    } catch (error) { fail(error); }
 }

@@ -93,13 +93,6 @@ export function defineMissions(entries) {
     return Object.freeze({choices:Object.freeze(choices), missions:Object.freeze(missions)});
 }
 
-export function planLink({key,title}) {
-    const link = document.createElement('a');
-    link.href = './mission.html?plan=' + key;
-    link.textContent = title;
-    return link;
-}
-
 function declaration(text, mission, mod) {
     const end = text.indexOf('\n');
     const line = end < 0 ? text : text.slice(0,end).replace(/\r$/, '');
