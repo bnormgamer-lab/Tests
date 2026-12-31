@@ -134,7 +134,9 @@ export function createRonEditor(root, options) {
     let lastLineCount = -1;
     let lastErrorLine = null;
 
-    function updateLineNumbers(errorLine = null) {
+    // Number the lines of the open text and mark the one its file reports.
+    function updateLineNumbers() {
+        const {errorLine = null} = shown;
         const count = countLines(textarea.value);
         if (count === lastLineCount && errorLine === lastErrorLine) {
             lineNumsEl.scrollTop = textarea.scrollTop;
@@ -188,7 +190,7 @@ export function createRonEditor(root, options) {
         shown = file;
         menu.selectedIndex = files.indexOf(file);
         textarea.value = file.text;
-        updateLineNumbers(file.errorLine);
+        updateLineNumbers();
     }
 
     // Replace every file and take the old messages away. The open file stays open if its path is still there.
@@ -212,13 +214,18 @@ export function createRonEditor(root, options) {
             if (file && file !== shown) show(file);
             if (file) goToError(d.line, d.column);
         })));
-        updateLineNumbers(shown.errorLine);
+        updateLineNumbers();
     }
 
-    function edited() {
+    // Take the messages and every red mark away.
+    function clear() {
         for (const file of files) file.errorLine = null;
         messages.replaceChildren();
         updateLineNumbers();
+    }
+
+    function edited() {
+        clear();
         changed();
     }
 
@@ -290,8 +297,8 @@ export function createRonEditor(root, options) {
     setFiles(options.files ?? [{text: ''}]);
 
     return {
-        // Call `updateLineNumbers()` after setting textarea.value. It also takes the red mark off the open text.
-        textarea, messages, setFiles, report, updateLineNumbers,
+        // Call `updateLineNumbers()` after setting textarea.value.
+        textarea, messages, setFiles, report, clear, updateLineNumbers,
         // Every file with its present text.
         files() {
             shown.text = textarea.value;

@@ -2,14 +2,14 @@
 // battle has a clock, and the player can draw any moment of it, so pause,
 // speed, the time slider and restart only change the moment the page asks
 // for. Planning, playing, editing and full screen all share that display.
-import { choices, missions } from './mission_plans.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
-import { loadPlan } from './mission_plan.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
-import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
-import { createFullScreen, watchPixels } from './full_screen.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
-import { gestures } from './gestures.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
-import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
-import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
-import { createRonEditor, messageRows } from './ron_editor.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+import { choices, missions } from './mission_plans.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+import { loadPlan } from './mission_plan.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+import { createFullScreen, watchPixels } from './full_screen.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+import { gestures } from './gestures.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+import { createRonEditor, messageRows } from './ron_editor.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
 
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const query = new URLSearchParams(location.search);
@@ -104,7 +104,7 @@ export function mount(selections) {
         cover.toggleAttribute('data-failed',failed);
         text(cover.querySelector('strong'),title);
         text(cover.querySelector('p'),detail);
-        $('retry').hidden = !failed;
+        $('retry').hidden = !failed || !key;
     }
 
     function say(message, kind) {
@@ -268,14 +268,15 @@ export function mount(selections) {
     }
 
     async function fetchPlan() {
-        const found = new Map();
+        const mine = session, found = new Map();
         const source = await loadPlan(missions,key,async path => {
             const bytes = await readBytes(path,life.signal);
             found.set(path,bytes);
             return bytes;
         });
         const decoder = new TextDecoder();
-        texts = Array.from(found,([path,bytes]) => ({path,text:decoder.decode(bytes)}));
+        // Another mission may have opened since. Its text stays.
+        if (mine === session) texts = Array.from(found,([path,bytes]) => ({path,text:decoder.decode(bytes)}));
         return source;
     }
 
@@ -326,9 +327,15 @@ export function mount(selections) {
     function menu() {
         const listed = choices.filter(choice => choice.key!=='crossing' || key==='crossing');
         const at = listed.findIndex(choice => choice.key===key);
-        if (at < 0) throw Error('Select exactly one mission.');
         const address = choice => './mission.html?' + new URLSearchParams({...Object.fromEntries(query),plan:choice.key});
         $('mission').replaceChildren(...listed.map(choice => new Option(choice.title,choice.key,false,choice.key===key)));
+        if (at < 0) {
+            const ask = new Option('Choose a mission','',true,true);
+            ask.disabled = true;
+            $('mission').prepend(ask);
+        }
+        for (const link of $('previous').parentElement.children) link.hidden = at < 0;
+        if (at < 0) return;
         for (const [id,step] of [['previous',-1],['following',1],['next',1]]) {
             const choice = listed[(at+step+listed.length)%listed.length];
             $(id).href = address(choice);
@@ -635,7 +642,7 @@ export function mount(selections) {
     }
 
     function clearAim() {
-        if (aim || chosen !== undefined) mark?.();
+        mark?.();
         aim = chosen = undefined;
         $('place').hidden = true;
     }
@@ -1079,16 +1086,16 @@ export function mount(selections) {
         void begin();
     });
     try {
-        if (selections.length > 1 || selections.some(name => !choices.some(choice => choice.key===name)))
-            throw Error('Select exactly one mission.');
-        key = selections[0] ?? choices.find(choice => choice.key!=='crossing').key;
-        // Fetch the player while the mission's text arrives.
-        loadRuntime().catch(() => {});
-        const {title} = menu();
-        veil(title,'Preparing the map');
+        if (selections.length < 2 && selections.every(name => choices.some(choice => choice.key===name)))
+            key = selections[0] ?? choices.find(choice => choice.key!=='crossing').key;
+        const first = menu();
         // The first battle can ask for its size before the watcher tells it.
         fit([viewport.clientWidth,viewport.clientHeight].map(n => Math.round(n*devicePixelRatio)));
         requestAnimationFrame(turn);
+        if (!first) throw Error('Select exactly one mission.');
+        // Fetch the player while the mission's text arrives.
+        loadRuntime().catch(() => {});
+        veil(first.title,'Preparing the map');
         void begin();
     } catch (error) { fail(error); }
 }

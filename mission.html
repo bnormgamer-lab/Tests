@@ -7,17 +7,17 @@
     <title>Plan a battle · Towers</title>
     <link rel="icon" href="data:,">
     <!-- Ask for the scripts and the engine at once. Each would otherwise wait for the one before. -->
-    <link rel='modulepreload' href='./mission_setup.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
-    <link rel='modulepreload' href='./mission_plans.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
-    <link rel='modulepreload' href='./mission_plan.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
-    <link rel='modulepreload' href='./mission_view.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
-    <link rel='modulepreload' href='./mission_board.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
+    <link rel='modulepreload' href='./mission_setup.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
+    <link rel='modulepreload' href='./mission_plans.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
+    <link rel='modulepreload' href='./mission_plan.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
+    <link rel='modulepreload' href='./mission_view.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
+    <link rel='modulepreload' href='./mission_board.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
     <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
     <link rel='modulepreload' href='./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0'>
-    <link rel='modulepreload' href='./renderer.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
-    <link rel='modulepreload' href='./full_screen.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
-    <link rel='modulepreload' href='./gestures.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
-    <link rel='modulepreload' href='./ron_editor.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
+    <link rel='modulepreload' href='./renderer.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
+    <link rel='modulepreload' href='./full_screen.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
+    <link rel='modulepreload' href='./gestures.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
+    <link rel='modulepreload' href='./ron_editor.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
     <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
     <style>
         :root {
@@ -426,7 +426,7 @@
     <script type="module">
         const selections = new URL(location.href).searchParams.getAll('plan');
         try {
-            const { mount } = await import('./mission_setup.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b');
+            const { mount } = await import('./mission_setup.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712');
             mount(selections);
         } catch (error) {
             const veil = document.querySelector('#veil');
