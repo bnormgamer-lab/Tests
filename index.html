@@ -307,8 +307,8 @@
             .render-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
             .render-controls > :first-child { grid-column: 1/-1; }
         }
-        #watch, #plan { color: var(--accent); font-weight: 550; text-underline-offset: 4px; white-space: nowrap; }
-        #watch:hover, #plan:hover { text-decoration-thickness: 2px; }
+        #plan { color: var(--accent); font-weight: 550; text-underline-offset: 4px; white-space: nowrap; }
+        #plan:hover { text-decoration-thickness: 2px; }
         #missions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
             padding-block: 10px; border-bottom: 1px solid var(--line); color: var(--warning); }
         #missions a { min-height: var(--tap); display: inline-flex; align-items: center;
@@ -359,7 +359,6 @@
         </div>
         <div class="actions">
             <a id="plan" href="./mission.html?plan=crossing" hidden>Plan a battle</a>
-            <a id="watch" href="./mission.html" hidden>Watch mission</a>
             <label for="page-mode">View</label>
             <select id="page-mode" disabled>
                 <option value="editor">Editor</option>
@@ -605,7 +604,7 @@
 
     <script type="module">
         // Discovery does not wait for a renderer or an opening scene.
-        const missionMenu = './mission_plans.mjs?v=030564abdc7af956608392370ac7b187b5ee72264ab8ff5eba9745db81d04097';
+        const missionMenu = './mission_plans.mjs?v=2abffeb187d5232af6b1a5bcf6f7aaeb42a66d62604a87f352f4525d58fb17ab';
         if (missionMenu) {
             const links = document.getElementById('missions');
             import(missionMenu).then(({choices,planLink}) => {
@@ -1397,8 +1396,8 @@ Visual(
         }
 
 
-        const bindings = new URL('./demos-pkg/towers_demos.js?v=d6b802d5e7ff10efc325764e6073469aca03a9882c6111f58d8c77ba0b2835d8', import.meta.url);
-        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=d6b802d5e7ff10efc325764e6073469aca03a9882c6111f58d8c77ba0b2835d8', import.meta.url);
+        const bindings = new URL('./demos-pkg/towers_demos.js?v=fc61c51a25e2ded409b2ee7f6ea6acd79cbacf8ff3d2a401d335f28d3e110834', import.meta.url);
+        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=fc61c51a25e2ded409b2ee7f6ea6acd79cbacf8ff3d2a401d335f28d3e110834', import.meta.url);
         const workerURL = new URL('./visual_worker.js?v=0adb824c4f24451ffa6540f7e1b6612af44bf1736e4a35933067c9a3c1a400a6', import.meta.url);
         let binary, live, overlay, replacing;
         let sceneChange = null;
@@ -1578,7 +1577,6 @@ Visual(
                 ({default:init, VisualPreview} = api);
                 document.getElementById('plan').hidden = !['prepare_plan', 'check_plan', 'play_plan']
                     .every(name => typeof api[name] === 'function');
-                document.getElementById('watch').hidden = typeof api.watch_mission !== 'function';
                 const wasm = await init({module_or_path:binary});
                 const required = ['set_compiled', 'set_hybrid', 'set_hybrid_source_kib', 'rank_again', 'hybrid_ranking', 'set_native', 'set_grouped', 'set_measurement', 'render_status',
                     'render_busy', 'render_can_submit', 'set_interpreter', 'live_inputs', 'enter_mode', 'mode_command',

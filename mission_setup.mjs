@@ -1,25 +1,51 @@
-import { choices, missions } from './mission_plans.mjs?v=030564abdc7af956608392370ac7b187b5ee72264ab8ff5eba9745db81d04097';
-import { loadPlan, planLink } from './mission_plan.mjs?v=030564abdc7af956608392370ac7b187b5ee72264ab8ff5eba9745db81d04097';
+import { choices, missions } from './mission_plans.mjs?v=2abffeb187d5232af6b1a5bcf6f7aaeb42a66d62604a87f352f4525d58fb17ab';
+import { loadPlan, planLink } from './mission_plan.mjs?v=2abffeb187d5232af6b1a5bcf6f7aaeb42a66d62604a87f352f4525d58fb17ab';
 
 const width = 960, height = 768;
+const maxScale = 4;
+const boundedScale = n => Math.min(maxScale, Math.max(1,n));
+
+// The window lives in the original drawing, with positive y down. The
+// renderer and the planning layer both consume this same normalized pose.
+export function inspection(scale = 1, x = .5, y = .5) {
+    if (![scale,x,y].every(Number.isFinite)) throw Error('Invalid camera coordinates.');
+    scale = boundedScale(scale);
+    const half = .5 / scale;
+    const clamp = value => Math.min(1-half, Math.max(half,value));
+    x = clamp(x);
+    y = clamp(y);
+    return {
+        pose:[scale,x,y],
+        rectangle({left,top,width,height}) {
+            return {left:left+(half-x)*scale*width, top:top+(half-y)*scale*height,
+                width:width*scale, height:height*scale};
+        },
+        zoom(next, u = .5, v = .5) {
+            const shift = 1/scale - 1/boundedScale(next);
+            return inspection(next, x+(u-.5)*shift, y+(v-.5)*shift);
+        },
+        pan(dx,dy) { return inspection(scale,x+dx/scale,y+dy/scale); },
+    };
+}
 
 // Use the issued camera on each axis. Test the original pointer against
 // projected client edges, without a second conversion of that pointer.
 export function projection({ grid:[cols,rows], cell, center:[cx,cy], zoom,
-    display='top-down', origin, pitch:spacing, extent }) {
+    display='top-down', origin, pitch:spacing, extent }, camera = inspection()) {
     const pitched = display === 'pitched';
     if ((!pitched && display !== 'top-down') ||
         (pitched && (!same(extent,[width,height]) || ![origin,spacing].every(pair =>
             Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite)))))
         throw Error('Missing or unsupported mission geometry.');
     const worldHeight = height / zoom, worldWidth = worldHeight * width / height;
-    function axis(count, center, span, size, d) {
+    function axis(count, center, span, size, d, offset) {
         // Keep the original rounding order on top-down shared boundaries.
         // The pitched transform supplies the two exact backing-plane steps.
         const scale = size / span;
         const pitch = pitched ? spacing[d]*size/extent[d] : cell * scale;
-        const edge = pitched ? i => (origin[d] + i*spacing[d])*size/extent[d]
+        const base = pitched ? i => (origin[d] + i*spacing[d])*size/extent[d]
             : i => size/2 + (i*cell - center)*scale;
+        const edge = offset ? i => offset + base(i) : base;
         if (!(pitch > 0 && Number.isFinite(pitch) && edge(0) < edge(1) &&
               edge(count-1) < edge(count))) return null;
 
@@ -32,13 +58,14 @@ export function projection({ grid:[cols,rows], cell, center:[cx,cy], zoom,
         return {edge,pitch,index};
     }
 
-    function layout({width:w,height:h}) {
+    function layout({width:vw,height:vh}, position = camera) {
+        const {width:w,height:h,left:dx,top:dy} = position.rectangle({width:vw,height:vh,left:0,top:0});
         if (![w,h].every(v => Number.isFinite(v) && v > 0)) return null;
-        const x = axis(cols,cx,worldWidth,w,0), y = axis(rows,cy,worldHeight,h,1);
+        const x = axis(cols,cx,worldWidth,w,0,dx), y = axis(rows,cy,worldHeight,h,1,dy);
         if (!x || !y) return null;
         return {
             cell(i,j) { return [x.edge(i),y.edge(j),x.pitch,y.pitch]; },
-            foot([u,v]) { return [(width/2+(u-cx)*zoom)*w/width,(height/2+(v-cy)*zoom)*h/height]; },
+            foot([u,v]) { return [dx+(width/2+(u-cx)*zoom)*w/width,dy+(height/2+(v-cy)*zoom)*h/height]; },
             hit(left,top,u,v) {
                 if (!(left+x.edge(0) < left+x.edge(1) && left+x.edge(cols-1) < left+x.edge(cols) &&
                       top+y.edge(0) < top+y.edge(1) && top+y.edge(rows-1) < top+y.edge(rows))) return null;
@@ -47,7 +74,7 @@ export function projection({ grid:[cols,rows], cell, center:[cx,cy], zoom,
             },
         };
     }
-    const backing = layout({width,height});
+    const backing = layout({width,height},inspection());
     if (![cols,rows].every(n => Number.isSafeInteger(n) && n > 0) || !backing ||
         backing.cell(0,0).some(v => v < 0) ||
         backing.cell(cols,rows)[0] > width || backing.cell(cols,rows)[1] > height)
@@ -126,11 +153,11 @@ function unobstructed(canvas, box, x, y) {
 
 // Listen through each whole gesture. Capture lets us see a release after
 // departure; it does not authorize spending beyond the original cell.
-function gestures(canvas, signal, ready, pointAt, show, resize) {
+function gestures(canvas, signal, ready, pointAt, show, invalidate, resize) {
     const live = {signal, capture:true};
     let pending;
     const cancel = () => { pending = undefined; };
-    const stale = () => { cancel(); show(null); };
+    const stale = () => { cancel(); invalidate(); };
     function sample(e) {
         const box = measure(canvas);
         if (unobstructed(canvas,box,e.clientX,e.clientY)) return {
@@ -394,6 +421,7 @@ export function battleNotes(facts) {
 }
 
 export function mount(selections) {
+    if (!selections.length) selections = [choices[0].key];
     const $ = id => document.getElementById(id);
     for (const choice of choices) {
         const link = planLink(choice);
@@ -402,10 +430,10 @@ export function mount(selections) {
     }
     let api, plan, accepted, selected, offers, fixed, view, prior;
     let active, confirmed, serial = 0, revision = 0;
-    let aim, cursor, zoom = 1, generation = 0, interrupted = false;
+    let aim, cursor, camera = inspection(), generation = 0, interrupted = false;
     const contacts = new Set();
     const port = $('viewport');
-    const ready = () => active && active === confirmed && !active.signal.aborted &&
+    const ready = () => active && active === confirmed && !active.adjusting && !active.signal.aborted &&
         $('status').dataset.state === 'ready';
     const precise = () => $('precision').getAttribute('aria-pressed') === 'true';
 
@@ -439,6 +467,7 @@ export function mount(selections) {
         const editing = state === 'ready' || state === 'checking';
         const canRetry = ['result','cutoff','failed'].includes(state);
         const canPlay = active.stream === 'play' && accepted;
+        cameraControls();
         $('offers').hidden = $('tools').hidden = !editing;
         $('heading').textContent = editing ? 'Choose a tower' : 'Battle plan';
         $('start').hidden = $('undo').hidden = !editing;
@@ -453,9 +482,6 @@ export function mount(selections) {
             button.disabled = !ready();
         for (const button of $('orders').querySelectorAll('button')) button.hidden = !editing;
         if (ready()) {
-            $('pan').hidden = zoom === 1;
-            $('closer').disabled = zoom === 2.5;
-            $('wider').disabled = zoom === 1;
             $('correction').hidden = !precise();
             $('place').disabled = !aim || short(selected) > 0n;
         }
@@ -599,6 +625,8 @@ export function mount(selections) {
     }
 
     function disarm() {
+        // Invalidation also applies to a cell waiting on a camera receipt.
+        if (confirmed) confirmed.locate = undefined;
         confirmed?.cancel();
         confirmed?.mark();
         aim = undefined;
@@ -651,25 +679,132 @@ export function mount(selections) {
         if (release && !precise()) confirmAim();
     }
 
-    function zoomTo(next) {
-        const old = measure(confirmed.canvas);
-        if (!old) return;
-        const [cx,cy] = aim ? view.layout(old.rect).cell(...aim.point.map(v => v+.5)) :
-            [old.clip.left+old.clip.width/2-old.rect.left,old.clip.top+old.clip.height/2-old.rect.top];
+    function cameraControls() {
+        const [scale] = camera.pose;
+        const mode = $('status').dataset.state;
+        $('camera').hidden = !['ready','checking','playing','result','cutoff'].includes(mode);
+        $('camera').setAttribute('aria-busy',String(!!active.adjusting));
+        $('pan').hidden = scale === 1;
+        $('scale').textContent = Math.round(scale*100)+'%';
+        $('closer').disabled = mode==='checking' || scale===maxScale;
+        $('wider').disabled = $('fit').disabled = mode==='checking' || scale===1;
+        for (const b of $('pan').querySelectorAll('button')) b.disabled = mode==='checking';
+        port.toggleAttribute('data-close',scale>1);
+    }
+
+    // A live player consumes the latest request on its own frame clock.
+    // Once it returns, there can be one outstanding display-only repaint.
+    async function settle(owner) {
+        if (!owner.display || owner.adjusting || owner.signal.aborted) return;
+        owner.adjusting = true;
+        if (owner===confirmed) {
+            $('overlay').hidden = true;
+            status('ready',hint());
+        } else cameraControls();
+        try {
+            do {
+                await owner.pending();
+                if (active!==owner || owner.signal.aborted) return;
+            } while (!owner.display.inspect(...camera.pose));
+            owner.adjusting = false;
+            if (owner===confirmed) {
+                view = projection(fixed,camera);
+                $('overlay').hidden = false;
+                owner.mark = draw($('overlay'),view,fixed,accepted.placements);
+                status('ready',hint());
+                if (owner.locate && !contacts.size && !interrupted && !document.hidden)
+                    focusCell(owner.locate);
+                owner.locate = undefined;
+            } else cameraControls();
+        } catch (error) {
+            owner.adjusting = false;
+            fail(owner,error);
+        }
+    }
+
+    function navigate(next, locate) {
+        if (!active || active.signal.aborted || $('camera').hidden ||
+            $('status').dataset.state==='checking' || document.hidden || interrupted) return;
         disarm();
-        zoom = next;
-        $('board').style.width = zoom===1 ? '' : zoom*100+'%';
-        const {rect,clip} = measure(confirmed.canvas);
-        port.scrollTo(cx*rect.width/old.rect.width-clip.width/2,cy*rect.height/old.rect.height-clip.height/2);
-        $('scale').textContent = Math.round(zoom*100)+'%';
-        if (zoom>1) $('precision').setAttribute('aria-pressed','true');
-        status('ready',hint());
+        active.locate = locate;
+        camera = next;
+        if (active===confirmed && camera.pose[0]>1)
+            $('precision').setAttribute('aria-pressed','true');
+        cameraControls();
+        void settle(active);
+    }
+
+    function zoomBy(delta) {
+        let anchor;
+        if (aim && ready()) {
+            const {rect} = aim.box;
+            const [x,y] = view.layout(rect).cell(...aim.point.map(i => i+.5));
+            anchor = [x/rect.width,y/rect.height];
+        }
+        navigate(camera.zoom(camera.pose[0]+delta,...(anchor ?? [])));
+    }
+
+    $('closer').onclick = () => zoomBy(.5);
+    $('wider').onclick = () => zoomBy(-.5);
+    $('fit').onclick = () => navigate(inspection());
+    for (const button of $('pan').querySelectorAll('[data-step]')) {
+        const [dx,dy] = button.dataset.step.split(',').map(Number);
+        button.onclick = () => navigate(camera.pan(dx*.55,dy*.55));
+    }
+
+    function navigation(owner) {
+        const {canvas,signal} = owner;
+        let drag;
+        canvas.tabIndex = 0;
+        canvas.addEventListener('wheel', e => {
+            if (e.ctrlKey || e.metaKey || e.altKey || !e.deltaY || contacts.size ||
+                active!==owner || $('camera').hidden || $('status').dataset.state==='checking') return;
+            const box = measure(canvas);
+            if (!unobstructed(canvas,box,e.clientX,e.clientY)) return;
+            const {rect} = box;
+            const next = camera.pose[0] - Math.sign(e.deltaY)*.5;
+            if (next!==boundedScale(next)) return;
+            e.preventDefault();
+            navigate(camera.zoom(next,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height));
+        },{passive:false,signal});
+        canvas.addEventListener('keydown', e => {
+            if (active!==owner || e.ctrlKey || e.altKey || e.metaKey || contacts.size) return;
+            const pan = {ArrowLeft:[-.3,0],ArrowUp:[0,-.3],ArrowRight:[.3,0],ArrowDown:[0,.3]};
+            if (e.key==='+' || e.key==='=') zoomBy(.5);
+            else if (e.key==='-') zoomBy(-.5);
+            else if (e.key==='0') navigate(inspection());
+            else if (owner.stream==='play' && camera.pose[0]>1 && Object.hasOwn(pan,e.key))
+                navigate(camera.pan(...pan[e.key]));
+            else return;
+            e.preventDefault();
+        },{signal});
+        canvas.addEventListener('pointerdown', e => {
+            if (active!==owner || interrupted || !e.isPrimary || e.button!==0 ||
+                camera.pose[0]===1 || $('status').dataset.state==='checking') return;
+            const box = measure(canvas);
+            if (!unobstructed(canvas,box,e.clientX,e.clientY)) return;
+            canvas.setPointerCapture(e.pointerId);
+            drag = {id:e.pointerId,x:e.clientX,y:e.clientY,box,from:camera};
+        },{signal});
+        canvas.addEventListener('pointermove', e => {
+            if (!drag || drag.id!==e.pointerId) return;
+            if (interrupted || active!==owner || !same(drag.box,measure(canvas))) {
+                drag = undefined;
+                return;
+            }
+            const dx = drag.x-e.clientX, dy = drag.y-e.clientY;
+            if (!drag.moving && Math.hypot(dx,dy)<=6) return;
+            drag.moving = true;
+            navigate(drag.from.pan(dx/drag.box.rect.width,dy/drag.box.rect.height));
+        },{signal});
+        for (const event of ['pointerup','pointercancel','lostpointercapture'])
+            canvas.addEventListener(event,() => { drag = undefined; },{signal});
+        window.addEventListener('blur',() => { drag = undefined; },{signal});
     }
 
     function moveTo(point) {
         if (!ready() || interrupted || contacts.size || document.hidden) return;
-        const owner = confirmed;
-        const box = measure(owner.canvas);
+        const box = measure(confirmed.canvas);
         if (!box) return;
         const [left,top,dx,dy] = view.layout(box.rect).cell(...point);
         const {rect,clip} = box;
@@ -677,13 +812,8 @@ export function mount(selections) {
             rect.top+top >= clip.top && rect.top+top+dy <= clip.top+clip.height) {
             return focusCell(point,box);
         }
-        disarm();
-        port.scrollTo(left+dx/2-clip.width/2,top+dy/2-clip.height/2);
-        const next = measure(owner.canvas), at = generation;
-        owner.pending().then(() => {
-            if (ready() && confirmed===owner && generation===at && !aim &&
-                same(next,measure(owner.canvas))) focusCell(point,next);
-        },() => {});
+        const [x,y] = view.cell(...point.map(i=>i+.5));
+        navigate(inspection(camera.pose[0],x/width,y/height),point);
     }
 
     const middle = () => fixed.grid.map(n => Math.floor(n/2));
@@ -696,8 +826,10 @@ export function mount(selections) {
             action(li.querySelector('.remove'),() => edit(accepted.placements.filter((_,n) => n !== i).map(token)));
             action(li.querySelector('.locate'),() => {
                 const {x,y} = accepted.placements[i];
-                confirmed.canvas.focus();
-                moveTo([x,y]);
+                // Focus itself can start a redraw. Give it the intended cell first.
+                cursor = [x,y];
+                if (document.activeElement === confirmed.canvas) moveTo(cursor);
+                else confirmed.canvas.focus();
             });
         }
         action($('precision'),() => {
@@ -705,18 +837,9 @@ export function mount(selections) {
             $('precision').setAttribute('aria-pressed',String(!precise()));
             status('ready',hint());
         });
-        action($('fit'),() => zoomTo(1));
-        action($('closer'),() => zoomTo(Math.min(2.5,zoom+.5)));
-        action($('wider'),() => zoomTo(Math.max(1,zoom-.5)));
-        for (const b of $('tools').querySelectorAll('[data-step]')) {
+        for (const b of $('correction').querySelectorAll('[data-step]')) {
             const [dx,dy] = b.dataset.step.split(',').map(Number);
-            action(b,() => {
-                if (b.closest('#correction')) step([dx,dy]);
-                else {
-                    disarm();
-                    port.scrollBy(dx*port.clientWidth*.65,dy*port.clientHeight*.65);
-                }
-            });
+            action(b,() => step([dx,dy]));
         }
     }
 
@@ -746,6 +869,7 @@ export function mount(selections) {
         canvas.setAttribute('aria-label', stream==='play' ? 'Battle in progress' :
             'Tower grid. Tap to place or use the arrow keys and Enter.');
         const current = active = attempt(++serial,stream,canvas);
+        navigation(current);
         current.rows = [];
         return current;
     }
@@ -755,7 +879,8 @@ export function mount(selections) {
         current.signal.throwIfAborted();
         current.trace('request',request);
         const submit = current.stream === 'play' ? api.play_plan : api.prepare_plan;
-        const owner = await submit(current.canvas,current.pending,raw => observe(current,raw),request);
+        const tick = () => current.pending().then(now => [now,...camera.pose]);
+        const owner = await submit(current.canvas,tick,raw => observe(current,raw),request);
         if (current.signal.aborted) return owner.free();
         current.display = owner;
     }
@@ -764,7 +889,7 @@ export function mount(selections) {
         current.signal.throwIfAborted();
         preparation(current);
         const authored = fixed ?? current.facts;
-        const projected = projection(authored);
+        const projected = projection(authored,camera);
         const terms = offers ?? indexOffers(source.offers,authored.offers);
         confirmPlanFacts(current.facts,authored,input.placements,terms);
         const overlay = node('div');
@@ -787,7 +912,7 @@ export function mount(selections) {
         diagnostics(current.rows,true);
         showList();
         const readyHere = () => ready() && current===confirmed && !interrupted && !document.hidden;
-        current.cancel = gestures(current.canvas,current.signal,readyHere,view.hit,show,() => {
+        current.cancel = gestures(current.canvas,current.signal,readyHere,(...args) => view.hit(...args),show,disarm,() => {
             if (current !== confirmed) return;
             disarm();
             current.mark = draw(overlay,view,fixed,accepted.placements);
@@ -839,10 +964,7 @@ export function mount(selections) {
         active?.retire();
         confirmed?.retire();
         confirmed = aim = cursor = undefined;
-        zoom = 1;
-        $('board').style.width = '';
-        $('precision').setAttribute('aria-pressed','false');
-        $('scale').textContent = '100%';
+        $('precision').setAttribute('aria-pressed',String(camera.pose[0]>1));
         $('aim').textContent = '';
         const current = start(play ? 'play' : 'prepare');
         const {signal,canvas} = current;
@@ -859,9 +981,9 @@ export function mount(selections) {
             const source = plan ?? await loadPlan(missions,selections[0],path => readBytes(path,signal));
             signal.throwIfAborted();
             if (!api) {
-                const bindings = await import('./demos-pkg/towers_demos.js?v=d6b802d5e7ff10efc325764e6073469aca03a9882c6111f58d8c77ba0b2835d8');
+                const bindings = await import('./demos-pkg/towers_demos.js?v=fc61c51a25e2ded409b2ee7f6ea6acd79cbacf8ff3d2a401d335f28d3e110834');
                 signal.throwIfAborted();
-                await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=d6b802d5e7ff10efc325764e6073469aca03a9882c6111f58d8c77ba0b2835d8', import.meta.url)});
+                await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=fc61c51a25e2ded409b2ee7f6ea6acd79cbacf8ff3d2a401d335f28d3e110834', import.meta.url)});
                 signal.throwIfAborted();
                 api = bindings;
             }
@@ -874,6 +996,7 @@ export function mount(selections) {
             else status('result',finish.result + ' · ' + $('time').textContent);
             prior = 'Previous battle · '+$('status').textContent+' · Lives '+current.state.lives;
             canvas.setAttribute('aria-label',$('status').textContent);
+            void settle(current);
         } catch (error) { fail(current,error); }
     }
 
