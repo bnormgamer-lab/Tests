@@ -1,5 +1,5 @@
-import { choices, missions } from './mission_plans.mjs?v=2abffeb187d5232af6b1a5bcf6f7aaeb42a66d62604a87f352f4525d58fb17ab';
-import { loadPlan, planLink } from './mission_plan.mjs?v=2abffeb187d5232af6b1a5bcf6f7aaeb42a66d62604a87f352f4525d58fb17ab';
+import { choices, missions } from './mission_plans.mjs?v=fd9b91beeaa28ad95ffeeeb0046e1d827f74df18c3977ed15b0297967a8b6a35';
+import { loadPlan, planLink } from './mission_plan.mjs?v=fd9b91beeaa28ad95ffeeeb0046e1d827f74df18c3977ed15b0297967a8b6a35';
 
 const width = 960, height = 768;
 const maxScale = 4;
@@ -359,64 +359,124 @@ function attempt(id, stream, canvas) {
     };
 }
 
+// Keep a bounded selection even when a pulse reaches a crowd. Event rows
+// retain the tail in occurrence order. Actor and target rows start at the head.
+function selection(limit, recent=false) {
+    const rows=[];
+    let count=0;
+    return {
+        add(text) {
+            count++;
+            if (rows.length===limit) {
+                if (!recent) return;
+                rows.shift();
+            }
+            rows.push(text);
+        },
+        text(separator='  ·  ', suffix=false) {
+            const text=rows.join(separator);
+            if (count<=limit) return text;
+            const shown=limit+' of '+count;
+            return suffix ? text+' ('+shown+' shown)' : (recent?'Last ':'')+shown+' · '+text;
+        },
+    };
+}
+
+const amount = value => value!==0 && Math.abs(value)<0.01 ?
+    Number(value.toPrecision(2)) : Number(value.toFixed(2));
+
+function receipt({axis,impact,kind}) {
+    const inverse=impact?.inverse;
+    const name={
+        Damage:inverse?'healing':'damage', Speed:inverse?'haste':'slow',
+        Poison:inverse?'regeneration':'poison', Age:inverse?'inverse age':'age',
+    }[axis];
+    if (!impact) return name+(kind==='EffectExpired'?' ended':' applied');
+    const type={Instantaneous:'instant ',Permanent:'permanent ',Expiring:'timed ',Illusory:'illusory '};
+    const prefix=type[impact.kind] ?? '';
+    if (kind==='EffectExpired') return prefix+name+' ended';
+    const unit={Distance:' path units',Time:' s'}[impact.basis];
+    const duration=unit && impact.duration!=null ? ' for '+amount(impact.duration)+unit : '';
+    // A receipt is not an observed HP delta or a promise that a slot won.
+    return prefix+(axis==='Damage' ? amount(impact.magnitude)+' '+name+' (nominal)' : name)+duration;
+}
+
 // A separate account per paid order. Keep a fizzle visible when a later
 // escape concerns another enemy. Towers keep their issued IDs throughout.
 export function battleNotes(facts) {
-    const towers = new Map();
-    const stamp = e => e.time.toFixed(2)+' s · ';
-    const amount = x => Number(x.toFixed(2));
-    let lives, interruption='', exit='', action='', effect='';
-    return ({state,events}, actors) => {
-        if (lives === undefined) {
-            lives = state.lives;
+    const towers=new Map();
+    const history=selection(7,true);
+    let previous, notes, lives, interruption='', exit='', action='', effect='', moment='';
+    return (delivery, actors) => {
+        // A camera repaint can offer another picture of the current delivery.
+        if (delivery===previous) return notes;
+        const {state,events}=delivery;
+        if (lives===undefined) {
+            lives=state.lives;
             for (const [i,id] of state.towers.entries()) {
-                const {name,cells} = facts.pieces[i];
+                const {name,cells}=facts.pieces[i];
                 towers.set(id,name+' ('+cells[0].join(',')+')');
             }
         }
-        let shot, hit, kills=0;
+        const actions=selection(5,true), effects=selection(3,true);
+        const misses=selection(2,true), escapes=selection(3,true);
+        function record(group, line, highlight=false) {
+            if (group===escapes || group===misses) moment='';
+            else if (highlight) moment=line;
+            group.add(line);
+            history.add(line);
+        }
         for (const e of events) {
-            const time=stamp(e);
+            const time=e.time.toFixed(2)+' s · ';
             switch (e.kind) {
             case 'TowerFizzle':
-                interruption=time+towers.get(e.tower)+' lost its target.';
+                record(misses,time+towers.get(e.tower)+' lost its target.');
+                break;
+            case 'GateCrossing':
+                record(actions,time+'#'+e.entity+' crossed '+towers.get(e.gate),true);
                 break;
             case 'TowerFire': {
-                const n=e.target_ids.length;
-                shot=time+towers.get(e.tower)+(n===0 ? ' fired at an empty lane' :
-                    n===1 ? ' fired at #'+e.target_ids[0] : ' hit '+n+' targets');
+                const targets=selection(4);
+                for (const id of e.target_ids) targets.add('#'+id);
+                record(actions,time+towers.get(e.tower)+(e.target_ids.length ?
+                    ' fired at '+targets.text(', ',true) : ' fired with no targets'),true);
                 break;
             }
-            case 'EffectApplied':
-                if (e.axis==='Damage') hit=amount(e.impact.magnitude)+' damage';
-                if (e.axis==='Speed') {
-                    const {inverse,duration}=e.impact;
-                    effect=time+'#'+e.entity+(inverse ? ' sped up' : ' slowed')+
-                        (duration ? ' for '+amount(duration)+' s' : '');
-                }
-                break;
-            case 'EffectExpired':
-                if (e.axis==='Speed') effect=time+'Speed effect ended on #'+e.entity;
-                break;
-            case 'PositionSnap':
-                effect=time+'#'+e.entity+' snapped back '+amount(e.old_progress-e.new_progress);
-                break;
-            case 'Death': kills++; break;
-            case 'EnemyEscape': {
-                const cost=lives-state.lives;
-                exit=time+'#'+e.entity+' escaped'+(cost?' · '+cost+(cost===1?' life':' lives')+' lost':'');
+            case 'EffectApplied': case 'EffectExpired': {
+                const group=e.axis==='Damage' && e.kind==='EffectApplied' ? actions : effects;
+                record(group,time+'#'+e.entity+' · '+receipt(e));
                 break;
             }
+            case 'PositionSnap': {
+                const delta=e.new_progress-e.old_progress;
+                const direction=delta>0 ? 'forward ' : delta<0 ? 'back ' : '';
+                record(effects,time+'#'+e.entity+' snapped '+direction+amount(Math.abs(delta)),true);
+                break;
+            }
+            case 'Death': record(actions,time+'#'+e.entity+' died',true); break;
+            case 'EnemyEscape': record(escapes,time+'#'+e.entity+' escaped'); break;
             }
         }
+        action=actions.text() || action;
+        effect=effects.text() || effect;
+        interruption=misses.text() || interruption;
+        const change=Math.abs(lives-state.lives);
+        const balance=change ? 'Update total · '+change+(change===1?' life':' lives')+
+            (state.lives<lives?' lost':' gained') : '';
+        exit=[escapes.text(),balance].filter(Boolean).join(' · ') || exit;
         lives=state.lives;
-        if (shot || hit || kills)
-            action=[shot,hit,kills && kills+' stopped'].filter(Boolean).join(' · ');
-        const health=actors.filter(a=>!towers.has(a.id)).slice(0,4)
-            .map(a=>'#'+a.id+' · '+amount(a.hp)+'/'+amount(a.max_hp)+' HP').join('   ');
-        const charging=actors.filter(a=>towers.has(a.id) && a.charge_progress>0)
-            .map(a=>towers.get(a.id)+' '+Math.round(100*a.charge_progress)+'%').join(' · ');
-        return {health,charging:charging && 'Charging · '+charging,action,effect,interruption,exit};
+
+        const hp=selection(4), charge=selection(4);
+        for (const a of actors) {
+            if (!towers.has(a.id)) hp.add('#'+a.id+' · '+amount(a.hp)+'/'+amount(a.max_hp)+' HP');
+            else if (a.charge_progress>0)
+                charge.add(towers.get(a.id)+' '+Math.floor(100*a.charge_progress)+'%');
+        }
+        const charging=charge.text();
+        notes={health:hp.text('   '),charging:charging && 'Charging · '+charging,
+            action,effect,interruption,exit,moment,recent:history.text('\n')};
+        previous=delivery;
+        return notes;
     };
 }
 
@@ -462,6 +522,7 @@ export function mount(selections) {
     function status(state, message, refusal = false) {
         const node = $('status');
         node.dataset.state = state;
+        node.toggleAttribute('data-loss',state==='result' && active.finish.result==='Defeat');
         node.toggleAttribute('data-refusal', refusal);
         node.textContent = message;
         const editing = state === 'ready' || state === 'checking';
@@ -579,8 +640,9 @@ export function mount(selections) {
         document.title = fixed.name + ' · Towers';
         $('title').textContent = fixed.name;
         const seconds = (Number(plan.samples)-1)/60;
-        $('goal').textContent = [plan.intent, fixed.lanes + (fixed.lanes === 1 ? ' lane' : ' lanes'),
-            'Up to ' + seconds + ' s'].join('  ·  ');
+        $('goal').textContent = plan.intent;
+        $('limit').textContent = fixed.lanes + (fixed.lanes === 1 ? ' lane' : ' lanes') +
+            ' · Sample limit ' + seconds + ' s';
         const locks = fixed.pieces.map((p,i) => (i+1) + '. ' + p.name + ' ' + p.cells.map(([x,y]) => '('+x+', '+y+')').join(' & '));
         const enemies = fixed.stationary.map(({wave},i) => 'E' + (i+1) + ' · Enemy ' + (i+1) +
             (active.state.fixed[i] !== null ? ' is present.' : ' appears in round ' + (wave+1) + '.'));
@@ -971,6 +1033,8 @@ export function mount(selections) {
         $('board').replaceChildren(canvas);
         $('guide').textContent = '';
         $('battle').hidden = true;
+        $('logbook').open = false;
+        for (const line of $('battle').querySelectorAll('p')) line.textContent = '';
         $('prior').textContent = prior ?? '';
         $('prior').hidden = !prior;
         diagnostics([],true);
@@ -981,9 +1045,9 @@ export function mount(selections) {
             const source = plan ?? await loadPlan(missions,selections[0],path => readBytes(path,signal));
             signal.throwIfAborted();
             if (!api) {
-                const bindings = await import('./demos-pkg/towers_demos.js?v=fc61c51a25e2ded409b2ee7f6ea6acd79cbacf8ff3d2a401d335f28d3e110834');
+                const bindings = await import('./demos-pkg/towers_demos.js?v=ebd8d1e8596ff808b7c7523f5cfee5bf6f2a25cd1c8cac6c1cb40bdb9ee22a44');
                 signal.throwIfAborted();
-                await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=fc61c51a25e2ded409b2ee7f6ea6acd79cbacf8ff3d2a401d335f28d3e110834', import.meta.url)});
+                await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=ebd8d1e8596ff808b7c7523f5cfee5bf6f2a25cd1c8cac6c1cb40bdb9ee22a44', import.meta.url)});
                 signal.throwIfAborted();
                 api = bindings;
             }

@@ -604,7 +604,7 @@
 
     <script type="module">
         // Discovery does not wait for a renderer or an opening scene.
-        const missionMenu = './mission_plans.mjs?v=2abffeb187d5232af6b1a5bcf6f7aaeb42a66d62604a87f352f4525d58fb17ab';
+        const missionMenu = './mission_plans.mjs?v=fd9b91beeaa28ad95ffeeeb0046e1d827f74df18c3977ed15b0297967a8b6a35';
         if (missionMenu) {
             const links = document.getElementById('missions');
             import(missionMenu).then(({choices,planLink}) => {
@@ -1396,8 +1396,8 @@ Visual(
         }
 
 
-        const bindings = new URL('./demos-pkg/towers_demos.js?v=fc61c51a25e2ded409b2ee7f6ea6acd79cbacf8ff3d2a401d335f28d3e110834', import.meta.url);
-        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=fc61c51a25e2ded409b2ee7f6ea6acd79cbacf8ff3d2a401d335f28d3e110834', import.meta.url);
+        const bindings = new URL('./demos-pkg/towers_demos.js?v=ebd8d1e8596ff808b7c7523f5cfee5bf6f2a25cd1c8cac6c1cb40bdb9ee22a44', import.meta.url);
+        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=ebd8d1e8596ff808b7c7523f5cfee5bf6f2a25cd1c8cac6c1cb40bdb9ee22a44', import.meta.url);
         const workerURL = new URL('./visual_worker.js?v=0adb824c4f24451ffa6540f7e1b6612af44bf1736e4a35933067c9a3c1a400a6', import.meta.url);
         let binary, live, overlay, replacing;
         let sceneChange = null;
