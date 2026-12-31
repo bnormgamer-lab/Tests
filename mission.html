@@ -276,7 +276,7 @@
     <script type="module">
         const selections = new URL(location.href).searchParams.getAll('plan');
         try {
-            const { mount } = await import('./mission_setup.mjs?v=fd9b91beeaa28ad95ffeeeb0046e1d827f74df18c3977ed15b0297967a8b6a35');
+            const { mount } = await import('./mission_setup.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c');
             mount(selections);
         } catch (error) {
             const status = document.querySelector('#status');

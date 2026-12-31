@@ -604,7 +604,7 @@
 
     <script type="module">
         // Discovery does not wait for a renderer or an opening scene.
-        const missionMenu = './mission_plans.mjs?v=fd9b91beeaa28ad95ffeeeb0046e1d827f74df18c3977ed15b0297967a8b6a35';
+        const missionMenu = './mission_plans.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
         if (missionMenu) {
             const links = document.getElementById('missions');
             import(missionMenu).then(({choices,planLink}) => {
@@ -1267,36 +1267,9 @@ Visual(
             });
         }
 
-        // The cut lists are the measured PG.21 partitions for tree12, tree20-k1-c
-        // and tree28-w3-c. Keep each tree fixed while varying instruction width.
-        const interpreterTrees = {
-            stock: 'stock',
-            12: '32,19,16,1,0,0,0,30,22,0,0,0,46,36,0,0,80,53,0,0,82,0,0',
-            20: '32,19,16,1,0,3,0,0,0,30,24,20,0,22,0,0,0,0,47,34,0,43,37,0,39,0,0,0,81,53,0,80,58,0,0,0,82,0,0',
-            28: '32,19,16,3,1,0,0,0,0,30,24,20,0,22,0,0,0,0,47,36,33,0,34,0,0,46,39,38,0,0,43,41,0,0,0,0,81,53,0,80,58,55,0,0,64,0,0,0,82,0,84,0,86,0,0',
-        };
-
-        function interpreterPreset(key) {
-            const stock = {
-                words: 2, locals: 16, inputs: 'all', writers: 'all', fusion: 'pair',
-                compact_load: false, compact_store: false, stack: 0, dispatch: 'switch', groups: 'stock',
-            };
-            switch (key) {
-                case 'pg19a': return {...stock, fusion: 'separate'};
-                case 'pg21': return stock;
-                case 'adreno':
-                    return {...stock, dispatch: 'grouped', groups: interpreterTrees[28],
-                        words: 3, compact_load: true, compact_store: true};
-                case 'amd':
-                    return {...stock, dispatch: 'grouped', groups: interpreterTrees[20],
-                        stack: 1, compact_load: true, compact_store: true};
-                default: throw new RangeError('Unknown interpreter preset');
-            }
-        }
-
         // The editor keeps a draft. Only a confirmed sync from the caller changes
         // the applied profile. A status refresh must never erase an unfinished edit.
-        function createInterpreterEditor(onApply) {
+        function createInterpreterEditor({interpreterPreset, interpreterTrees}, onApply) {
             const get = id => document.getElementById(id);
             const form = get('interpreter-form');
             const controls = get('interpreter-options');
@@ -1396,8 +1369,8 @@ Visual(
         }
 
 
-        const bindings = new URL('./demos-pkg/towers_demos.js?v=ebd8d1e8596ff808b7c7523f5cfee5bf6f2a25cd1c8cac6c1cb40bdb9ee22a44', import.meta.url);
-        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=ebd8d1e8596ff808b7c7523f5cfee5bf6f2a25cd1c8cac6c1cb40bdb9ee22a44', import.meta.url);
+        const bindings = new URL('./demos-pkg/towers_demos.js?v=eb33656d470555ea6da72bf8ed3fc1482e6397ecbbfbbcb878cc02fa139d2153', import.meta.url);
+        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=eb33656d470555ea6da72bf8ed3fc1482e6397ecbbfbbcb878cc02fa139d2153', import.meta.url);
         const workerURL = new URL('./visual_worker.js?v=0adb824c4f24451ffa6540f7e1b6612af44bf1736e4a35933067c9a3c1a400a6', import.meta.url);
         let binary, live, overlay, replacing;
         let sceneChange = null;
@@ -1452,15 +1425,18 @@ Visual(
             restartLive();
         }
 
-        let currentSettings = interpreterPreset('adreno');
         const transition = document.getElementById('transition');
-        const settingsEditor = createInterpreterEditor(config => {
-            changeSetting(() => {
-                preview.set_interpreter(JSON.stringify(config));
-                currentSettings = config;
-                manualSettings = true;
+        let currentSettings, settingsEditor;
+        function initializeSettings(renderer) {
+            currentSettings = renderer.interpreterPreset();
+            settingsEditor = createInterpreterEditor(renderer, config => {
+                changeSetting(() => {
+                    preview.set_interpreter(JSON.stringify(config));
+                    currentSettings = config;
+                    manualSettings = true;
+                });
             });
-        });
+        }
         function initializeLive(createLiveRenderer) {
             const prepare = document.getElementById('prepare-shader');
             const background = document.getElementById('background-shaders');
@@ -1560,13 +1536,13 @@ Visual(
         }
 
         async function main() {
-            let init, VisualPreview, createLiveRenderer;
+            let init, VisualPreview, createLiveRenderer, renderer;
             try {
                 // Both realms instantiate the same compiled module. No second
                 // Wasm download or shader pack is needed by the worker.
                 let api;
-                [api, {createLiveRenderer}, binary] = await Promise.all([
-                    import(bindings.href), import(workerURL.href),
+                [api, {createLiveRenderer}, renderer, binary] = await Promise.all([
+                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c'),
                     fetch(wasmURL).then(response => {
                         if (!response.ok) throw Error('Wasm HTTP ' + response.status);
                         return response.headers.get('Content-Type')?.startsWith('application/wasm')
@@ -1574,6 +1550,7 @@ Visual(
                             : response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
                     }),
                 ]);
+                initializeSettings(renderer);
                 ({default:init, VisualPreview} = api);
                 document.getElementById('plan').hidden = !['prepare_plan', 'check_plan', 'play_plan']
                     .every(name => typeof api[name] === 'function');
@@ -1607,40 +1584,18 @@ Visual(
                 configuredPixels = desiredPixels;
                 openingPreview = true;
                 try {
-                    const backend = new URLSearchParams(location.search).get('backend');
-                    const allowWebGPU = !!navigator.gpu && backend !== 'webgl2';
-                    let preferGL = false;
-                    // Probe once at gallery startup, before creating a device. A
-                    // fallback WebGPU adapter can coexist with ordinary WebGL2.
-                    // Unknown capabilities retain the normal WebGPU preference.
-                    if (allowWebGPU && navigator.gpu.requestAdapter &&
-                        document.body.hasAttribute('data-auto-backend')) {
-                        try {
-                            const adapter = await navigator.gpu.requestAdapter();
-                            const fallback = adapter?.info?.isFallbackAdapter === true;
-                            preferGL = fallback && backend !== 'webgpu';
-                            // A URL can force the API. It cannot turn a
-                            // software adapter into a background compiler.
-                            document.getElementById('background-shaders').checked = !fallback;
-                        } catch { /* The renderer still gets its usual initialization attempt. */ }
-                    }
-                    try {
-                        preview = await new VisualPreview(canvas, allowWebGPU && !preferGL);
-                    } catch (first) {
-                        if (!allowWebGPU) throw first;
-                        // A canvas cannot change context type. Try the other API once.
-                        const retry = preferGL ? 'WebGPU' : 'WebGL2';
-                        statusEl.textContent = 'Starting ' + retry + '…';
-                        const fresh = canvas.cloneNode(false);
-                        canvas.replaceWith(fresh);
-                        canvas = fresh;
-                        try {
-                            preview = await new VisualPreview(canvas, preferGL);
-                        } catch (second) {
-                            throw new Error(first + ' · ' + retry + ' fallback failed — ' + second);
-                        }
-                    }
-                    if (preferGL) {
+                    const policy = await renderer.backendPolicy(navigator.gpu, location.search,
+                        !!navigator.gpu?.requestAdapter && document.body.hasAttribute('data-auto-backend'));
+                    // A URL can force the API. It cannot turn a software
+                    // adapter into a background compiler.
+                    if (policy.fallback) document.getElementById('background-shaders').checked = false;
+                    preview = await renderer.openRenderer(policy, canvas,
+                        (target, webgpu) => new VisualPreview(target, webgpu),
+                        (fresh, retry) => {
+                            statusEl.textContent = 'Starting ' + retry + '…';
+                            canvas = fresh;
+                        });
+                    if (policy.preferGL) {
                         const note = document.getElementById('backend-note');
                         note.textContent = JSON.parse(preview.render_status()).backend === 'WebGL2'
                             ? 'Using WebGL2 because the browser reported a fallback adapter for WebGPU.'

@@ -1,5 +1,6 @@
-import { choices, missions } from './mission_plans.mjs?v=fd9b91beeaa28ad95ffeeeb0046e1d827f74df18c3977ed15b0297967a8b6a35';
-import { loadPlan, planLink } from './mission_plan.mjs?v=fd9b91beeaa28ad95ffeeeb0046e1d827f74df18c3977ed15b0297967a8b6a35';
+import { choices, missions } from './mission_plans.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
+import { loadPlan, planLink } from './mission_plan.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
+import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=c7bfbc30d6fec876ac32e3cb35c03d42fd24fabbb5bf7e65b49b76f37172529c';
 
 const width = 960, height = 768;
 const maxScale = 4;
@@ -332,16 +333,31 @@ function reason(p, facts, error) {
     }
 }
 
+// Keep slow frames on the animation clock. Only a hidden tab pauses play.
+export function visibleClock(page, signal, now = () => performance.now()) {
+    let hiddenAt = page.hidden ? now() : null;
+    let paused = 0, last = 0;
+    page.addEventListener('visibilitychange', () => {
+        if (page.hidden) hiddenAt ??= now();
+        else if (hiddenAt !== null) {
+            paused += now() - hiddenAt;
+            hiddenAt = null;
+        }
+    }, {signal});
+    return timestamp => last = Math.max(last, timestamp - paused);
+}
+
 function attempt(id, stream, canvas) {
     const controller = new AbortController();
     const {signal} = controller;
+    const visible = visibleClock(document,signal);
     const pending = () => new Promise((resolve,reject) => {
         signal.throwIfAborted();
         const abort = () => { cancelAnimationFrame(handle); reject(signal.reason); };
         function step(now) {
             if (document.hidden) { handle = requestAnimationFrame(step); return; }
             signal.removeEventListener('abort',abort);
-            resolve(now);
+            resolve(visible(now));
         }
         let handle = requestAnimationFrame(step);
         signal.addEventListener('abort',abort,{once:true});
@@ -488,6 +504,8 @@ export function mount(selections) {
         if (selections.length === 1 && selections[0] === choice.key) link.setAttribute('aria-current','page');
         $('missions').append(link);
     }
+    const backend = backendPolicy(navigator.gpu, location.search);
+    const interpreter = JSON.stringify(interpreterPreset());
     let api, plan, accepted, selected, offers, fixed, view, prior;
     let active, confirmed, serial = 0, revision = 0;
     let aim, cursor, camera = inspection(), generation = 0, interrupted = false;
@@ -942,7 +960,16 @@ export function mount(selections) {
         current.trace('request',request);
         const submit = current.stream === 'play' ? api.play_plan : api.prepare_plan;
         const tick = () => current.pending().then(now => [now,...camera.pose]);
-        const owner = await submit(current.canvas,tick,raw => observe(current,raw),request);
+        const policy = await backend;
+        current.signal.throwIfAborted();
+        const owner = await openRenderer(policy, current.canvas, (canvas, webgpu) => {
+            canvas.dataset.backend = webgpu ? 'webgpu' : 'webgl2';
+            canvas.dataset.interpreter = interpreter;
+            return submit(canvas,tick,raw => observe(current,raw),request);
+        }, fresh => {
+            current.canvas = fresh;
+            navigation(current);
+        }, error => !current.signal.aborted && error?.name === 'RendererStartupError');
         if (current.signal.aborted) return owner.free();
         current.display = owner;
     }
@@ -1045,9 +1072,9 @@ export function mount(selections) {
             const source = plan ?? await loadPlan(missions,selections[0],path => readBytes(path,signal));
             signal.throwIfAborted();
             if (!api) {
-                const bindings = await import('./demos-pkg/towers_demos.js?v=ebd8d1e8596ff808b7c7523f5cfee5bf6f2a25cd1c8cac6c1cb40bdb9ee22a44');
+                const bindings = await import('./demos-pkg/towers_demos.js?v=eb33656d470555ea6da72bf8ed3fc1482e6397ecbbfbbcb878cc02fa139d2153');
                 signal.throwIfAborted();
-                await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=ebd8d1e8596ff808b7c7523f5cfee5bf6f2a25cd1c8cac6c1cb40bdb9ee22a44', import.meta.url)});
+                await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=eb33656d470555ea6da72bf8ed3fc1482e6397ecbbfbbcb878cc02fa139d2153', import.meta.url)});
                 signal.throwIfAborted();
                 api = bindings;
             }
@@ -1059,7 +1086,7 @@ export function mount(selections) {
             if (finish.type === 'cutoff') status('cutoff','Still undecided at the sample limit · ' + finish.reached + ' s');
             else status('result',finish.result + ' · ' + $('time').textContent);
             prior = 'Previous battle · '+$('status').textContent+' · Lives '+current.state.lives;
-            canvas.setAttribute('aria-label',$('status').textContent);
+            current.canvas.setAttribute('aria-label',$('status').textContent);
             void settle(current);
         } catch (error) { fail(current,error); }
     }
