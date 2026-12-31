@@ -2,14 +2,14 @@
 // battle has a clock, and the player can draw any moment of it, so pause,
 // speed, the time slider and restart only change the moment the page asks
 // for. Planning, playing, editing and full screen all share that display.
-import { choices, missions } from './mission_plans.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-import { loadPlan } from './mission_plan.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-import { createFullScreen, watchPixels } from './full_screen.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-import { gestures } from './gestures.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-import { createRonEditor, messageRows } from './ron_editor.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+import { choices, missions } from './mission_plans.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+import { loadPlan } from './mission_plan.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+import { createFullScreen, watchPixels } from './full_screen.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+import { gestures } from './gestures.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+import { createRonEditor, messageRows } from './ron_editor.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
 
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const query = new URLSearchParams(location.search);
@@ -1066,7 +1066,7 @@ export function mount(selections) {
         if (!$('source').open || editor || !texts) return;
         const revert = node('button','Undo changes');
         revert.title = 'Back to the last mission that compiled';
-        revert.onclick = () => { editor.setFiles(texts); editor.report(messages([])); };
+        revert.onclick = () => editor.setFiles(texts);
         $('editor').replaceChildren(revert);
         editor = createRonEditor($('editor'),{files:texts,compile,active:() => $('source').open});
     });

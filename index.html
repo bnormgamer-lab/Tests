@@ -9,10 +9,10 @@
     <!-- Ask for the scripts and the engine at once. Each would otherwise wait for the one before. -->
     <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
     <link rel='modulepreload' href='./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0'>
-    <link rel='modulepreload' href='./renderer.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
-    <link rel='modulepreload' href='./full_screen.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
-    <link rel='modulepreload' href='./gestures.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
-    <link rel='modulepreload' href='./ron_editor.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'>
+    <link rel='modulepreload' href='./renderer.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
+    <link rel='modulepreload' href='./full_screen.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
+    <link rel='modulepreload' href='./gestures.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
+    <link rel='modulepreload' href='./ron_editor.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'>
     <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
     <style>
         :root {
@@ -266,6 +266,10 @@
         @media (min-width: 1024px) and (min-height: 880px) {
             .stage { position: sticky; top: 16px; }
         }
+        /* On a laptop the picture leaves room for Play and the time slider. */
+        @media (min-width: 660px) and (min-height: 540.02px) and (max-height: 800px) {
+            .viewport { max-width: calc(100svh - 200px); margin-inline: auto; }
+        }
         /* Keep room to scroll outside the pan and zoom surface on landscape phones. */
         @media (orientation: landscape) and (max-height: 540px) {
             :root { --gap: 8px; --pad: 14px; }
@@ -288,7 +292,8 @@
         fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
         #mode-report:empty, #catalogue:empty, #catalogue .diagnostics:empty { display: none; }
         #mode-report, .diagnostics { color: #ffd29a; overflow-wrap: anywhere; margin-block: 12px; }
-        #picture-state { padding-inline: 4px; font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+        /* A second line would move the page with every long time. */
+        #picture-state { padding-inline: 4px; font: 12px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #picture-state.stale { color: #ffd29a; }
         /* The full screen button stands beside the lab's title. The rows below use its width too. */
         .stage-tools:has(#lab-pane:enabled) { align-items: start; gap: 8px; }
@@ -696,9 +701,9 @@
         }, true);
     </script>
     <script type="module">
-        import { createFullScreen, watchPixels } from './full_screen.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-        import { gestures } from './gestures.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
-        import { createRonEditor, messageRows } from './ron_editor.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03';
+        import { createFullScreen, watchPixels } from './full_screen.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+        import { gestures } from './gestures.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
+        import { createRonEditor, messageRows } from './ron_editor.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b';
 
         // ── Application state ───────────────────────────────────────
 
@@ -1554,7 +1559,7 @@ Visual(
                 // Wasm download or shader pack is needed by the worker.
                 let api;
                 [api, {createLiveRenderer}, renderer, binary] = await Promise.all([
-                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=cdada112daeebc6519f52bf1ef6aa43316f2c8d564deb0bb352216f4c02bff03'),
+                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=610c402280f76175c3a2f15efce93971578a2a871cd32b0a8bfc9cb0202af70b'),
                     fetch(wasmURL).then(response => {
                         if (!response.ok) throw Error('Wasm HTTP ' + response.status);
                         return response.headers.get('Content-Type')?.startsWith('application/wasm')
