@@ -7,18 +7,18 @@
     <title>Plan a battle · Towers</title>
     <link rel="icon" href="data:,">
     <!-- Ask for the scripts and the engine at once. Each would otherwise wait for the one before. -->
-    <link rel='modulepreload' href='./mission_setup.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./mission_plans.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./mission_plan.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./mission_view.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./mission_board.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
+    <link rel='modulepreload' href='./mission_setup.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./mission_plans.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./mission_plan.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./mission_view.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./mission_board.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264'>
     <link rel='modulepreload' href='./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0'>
-    <link rel='modulepreload' href='./renderer.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./full_screen.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./gestures.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./ron_editor.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
+    <link rel='modulepreload' href='./renderer.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./full_screen.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./gestures.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./ron_editor.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264'>
     <style>
         :root {
             color-scheme: dark;
@@ -90,6 +90,12 @@
         main { display: grid; gap: 16px 24px; padding-block: 16px 48px; align-items: start;
             grid-template: [intro] auto [board] auto [middle] 1fr [under] auto [source] auto /
                 min(100% - 340px, 125svh - 330px) minmax(316px, 1fr); }
+        .rounds { list-style: none; display: flex; align-self: center; gap: 6px; margin: 0; padding: 0; }
+        .rounds li { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #45545b; border-radius: 50%;
+            color: var(--soft); font: 650 13px/1 system-ui, sans-serif; text-shadow: none; transition: background-color .4s, color .4s; }
+        .rounds .held { color: var(--mint); background: #173932; animation: tick .4s; }
+        .rounds [aria-current] { color: #2c2109; background: var(--warm); border-color: transparent; }
+        @keyframes tick { from { scale: .5; } }
         .intro { grid-area: intro / 1 / auto / -1; display: flex; align-items: end; justify-content: space-between; gap: 12px 24px; }
         h2 { font-size: 15px; }
         #goal, #guide, small { color: var(--soft); }
@@ -119,6 +125,8 @@
             font-variant-numeric: tabular-nums; }
         #caption b { display: none; font: 600 15px/1.3 Georgia, serif; color: #fff2db; }
         #tally { display: none; font-size: 13px; color: var(--soft); }
+        #scout, #caption .rounds { display: none; }
+        #scout { max-width: 42ch; margin-top: 5px; padding: 5px 9px; border-radius: 9px; background: #11191ccc; font-size: 13px; }
         #fps { font-size: 11px; line-height: 1.5; opacity: .55; min-height: 1.5em; }
         .cluster { display: flex; gap: 2px; border-radius: 24px; background: #0c1416a8; }
         .cluster button { border-color: transparent; background: transparent; }
@@ -150,6 +158,7 @@
         #overlay .addition { border: 2px solid var(--mint); border-radius: 6px; }
         #overlay .addition b { position: absolute; right: -4px; bottom: -4px; background: #12332c; color: var(--mint);
             padding: 2px 4px; border-radius: 4px; font-size: 12px; }
+        #overlay .built { border-color: #a6efd680; }
         #overlay .refused { border: 2px solid #ff888b; color: white; background: #8f2537c9; border-radius: 6px; }
         #overlay .reach { background: #ffda6b17; border-radius: 50%; border: 1px solid #ffd882cc; }
         #overlay .aim { border: 2px solid #ffda6b; border-radius: 6px; box-shadow: 0 0 0 1px #3b2c13, 0 0 18px #ffda6b66; }
@@ -169,6 +178,12 @@
             box-shadow: 0 0 0 1px #ffffff1c, 0 18px 50px #000a; animation: rise .32s cubic-bezier(.2, .8, .3, 1); }
         #result strong { display: block; font: 600 30px/1.15 Georgia, serif; color: var(--mint); }
         #result[data-loss] strong { color: var(--bad); }
+        #stars { display: block; margin-top: 4px; font-size: 38px; line-height: 1; }
+        #stars i { font-style: normal; color: #ffffff2e; margin: 0 3px; display: inline-block; }
+        #stars .won { color: var(--warm); animation: star .5s cubic-bezier(.2, .8, .3, 1.5) backwards; }
+        #stars i:nth-child(2) { animation-delay: .18s; }
+        #stars i:nth-child(3) { animation-delay: .36s; }
+        @keyframes star { from { opacity: 0; scale: .2; rotate: -40deg; } }
         #result p { margin: 4px 0 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
         #result div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
         #result a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 10px; }
@@ -189,6 +204,13 @@
         .bar { display: flex; align-items: center; gap: 6px; }
         .bar .fill { flex: 1; min-width: 0; }
         #balance { font-weight: 700; white-space: nowrap; }
+        /* The button for one tower goes away when it is pressed. It stands before the others, so none of them moves under
+           the finger. A narrow row has no room for the balance as well. */
+        #plan { container-type: inline-size; }
+        @container (max-width: 480px) {
+            #balance:has(~ #place:not([hidden])) { display: none; }
+            #place { flex: 1; padding: 3px 2px; line-height: 1.15; }
+        }
         #status { color: var(--soft); font-size: 14px; min-height: 2.9em; overflow-wrap: anywhere; }
         #status[data-refusal] { color: #ffb493; }
         #status[data-good] { color: var(--mint); }
@@ -211,6 +233,7 @@
 
         /* On a wide window, or a phone held sideways, the towers stand beside the picture and the battle's controls below it. */
         @media (min-width: 861px), (min-width: 640px) and (max-height: 460px) {
+            .picker:has(.rounds:not([hidden])) #mission { flex: none; }
             #theatre:not(.full) { grid-area: board / 1 / source / -1; display: grid; grid-template: subgrid / subgrid; }
             #theatre:not(.full) > * { grid-area: board / 1 / under / 2; }
             #theatre:not(.full) #dock { grid-area: board / 2 / middle; padding-top: 0; }
@@ -225,6 +248,10 @@
         .full #viewport, #theatre.full { background: #000; }
         .full #top { padding: var(--top) var(--right) 0 var(--left); }
         .full #caption b, .full[data-mode=battle] #tally { display: block; }
+        .full #caption .rounds { display: flex; margin: 5px 0; }
+        #caption .rounds li:not(.held, [aria-current]) { background: #11191ccc; }
+        .full .rounds:not([hidden]) ~ #tally, .full[data-mode=plan] #scout { display: block; }
+        .full .rounds:not([hidden]) ~ #tally { color: var(--text); }
         .full #leave { display: inline-flex; }
         .full #enter { display: none; }
         .full #dock { position: absolute; inset: auto 0 0; gap: 6px; padding: 34px var(--right) var(--bottom) var(--left);
@@ -237,9 +264,10 @@
         #notes { min-width: 0; display: grid; gap: 12px; align-content: start; padding: 14px 16px;
             background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; overflow-wrap: anywhere; }
         #guide { font-size: 13px; }
-        #orders { list-style: none; margin: 0; padding: 0; }
-        #orders li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px; }
+        #orders { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 2px; }
+        #orders li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
         #orders button { padding: 4px 8px; color: var(--mint); }
+        #orders small { padding-inline: 8px; }
         #notes details { border-top: 1px solid var(--rule); }
         #notes summary, #source summary { font-size: 14px; }
         #battle { font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -263,7 +291,22 @@
             main { grid-template: none / minmax(0, 1fr); gap: 12px; padding-top: 12px; }
             main > .intro, main > #source { grid-area: auto; }
             .intro { display: grid; gap: 8px; }
+            .picker { flex-wrap: wrap; }
+            .picker .rounds { flex-basis: 100%; }
             #goal { font-size: 14px; }
+        }
+        /* One report can take a line more than another. Keep the picture where it is. */
+        @media (max-width: 660px) { .picker:has(.rounds:not([hidden])) + #goal { min-height: 2.9em; } }
+        /* The stars make a taller card. */
+        @media (max-width: 560px), (max-height: 460px) {
+            #result:has(#stars:not([hidden])) { padding-block: 12px; }
+            #stars { font-size: 30px; }
+        }
+        /* Leave the buttons over the picture free. The stars stand beside the word. */
+        @media (max-width: 560px), (min-width: 640px) and (max-height: 460px) {
+            #theatre:not(.full) #result { top: auto; bottom: 8px; translate: -50%; padding: 9px 12px; }
+            #theatre:not(.full) #result p { margin: 2px 0 6px; }
+            #theatre:not(.full) #result:has(#stars:not([hidden])) :is(strong, #stars) { display: inline-block; margin: 0 5px; vertical-align: middle; }
         }
         @media (max-width: 560px) {
             #offers button { flex-basis: 104px; padding: 6px 9px; }
@@ -280,6 +323,12 @@
             .intro > div { display: flex; flex: 1; align-items: center; gap: 12px; }
             .picker { flex: 0 0 auto; }
             #goal { margin: 0; font-size: 13px; line-height: 1.35; }
+            /* The marks take the goal's place beside the picker. The round's report runs below them. */
+            .intro > div:has(.rounds:not([hidden])) { flex-wrap: wrap; row-gap: 6px; }
+            .picker:has(.rounds:not([hidden])) { flex: 1 1 100%; }
+            .picker:has(.rounds:not([hidden])) #mission { flex: 0 1 190px; }
+            .picker .rounds { gap: 4px; }
+            .picker .rounds li { width: 24px; height: 24px; }
             #theatre:not(.full)[data-mode=battle] #dock { grid-area: under / 1 / source / -1; }
         }
         @media (max-height: 460px) and (orientation: landscape) {
@@ -287,6 +336,7 @@
             .full #plan { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
             .full #offers button { min-height: 44px; padding-block: 3px; }
             .full #offers small { display: none; }
+            .full #balance:has(~ #place:not([hidden])) { display: none; }
             .full #dock { padding-top: 22px; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -313,6 +363,7 @@
                         <a id="previous" aria-label="Previous mission"><svg class="i" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></a>
                         <a id="following" aria-label="Next mission"><svg class="i" viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></svg></a>
                     </nav>
+                    <ol class="rounds" aria-label="Rounds" hidden></ol>
                 </div>
                 <p id="goal"></p>
             </div>
@@ -327,10 +378,12 @@
                 <div id="margins" aria-hidden="true"></div>
                 <div id="overlay" aria-hidden="true"></div>
                 <div id="result" role="status" hidden>
-                    <strong></strong><p></p>
+                    <strong></strong><span id="stars" role="img" hidden></span><p></p>
                     <div>
+                        <button id="onward" class="main" hidden></button>
                         <button id="again" class="main">Watch again</button>
                         <button id="revise">Change plan</button>
+                        <button id="afresh" hidden>Start over</button>
                         <a id="next" hidden></a>
                     </div>
                 </div>
@@ -341,7 +394,7 @@
                 </div>
             </div>
             <div id="top" class="floats">
-                <div id="caption"><b></b><span id="tally"></span><div id="fps"></div></div>
+                <div id="caption"><b></b><ol class="rounds" aria-label="Rounds" hidden></ol><span id="tally"></span><p id="scout"></p><div id="fps"></div></div>
                 <div class="cluster" role="group" aria-label="View">
                     <button id="frame" class="round" title="Whole map or fill the screen (0)" hidden>Fit</button>
                     <button id="gear" class="round" title="Settings" aria-label="Settings" aria-expanded="false" aria-controls="settings">
@@ -374,11 +427,11 @@
                     <p id="status" role="status"></p>
                     <div class="bar">
                         <span id="balance" class="fill"></span>
+                        <button id="place" hidden></button>
                         <button id="undo" class="round quiet" title="Undo" aria-label="Undo the last tower">
                             <svg class="i" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
                         <button id="clear" class="round quiet" title="Remove every tower" aria-label="Remove every tower">
                             <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
-                        <button id="place" hidden></button>
                         <button id="start" class="main">Start battle</button>
                     </div>
                 </div>
@@ -426,7 +479,7 @@
     <script type="module">
         const selections = new URL(location.href).searchParams.getAll('plan');
         try {
-            const { mount } = await import('./mission_setup.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712');
+            const { mount } = await import('./mission_setup.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46');
             mount(selections);
         } catch (error) {
             const veil = document.querySelector('#veil');

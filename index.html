@@ -7,13 +7,13 @@
     <title>Towers · Shader gallery</title>
     <link rel="icon" href="data:,">
     <!-- Ask for the scripts and the engine at once. Each would otherwise wait for the one before. -->
-    <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
+    <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264'>
     <link rel='modulepreload' href='./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0'>
-    <link rel='modulepreload' href='./renderer.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./full_screen.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./gestures.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='modulepreload' href='./ron_editor.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'>
-    <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0'>
+    <link rel='modulepreload' href='./renderer.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./full_screen.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./gestures.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='modulepreload' href='./ron_editor.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'>
+    <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264'>
     <style>
         :root {
             color-scheme: dark;
@@ -701,9 +701,9 @@
         }, true);
     </script>
     <script type="module">
-        import { createFullScreen, watchPixels } from './full_screen.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-        import { gestures } from './gestures.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-        import { createRonEditor, messageRows } from './ron_editor.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+        import { createFullScreen, watchPixels } from './full_screen.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+        import { gestures } from './gestures.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+        import { createRonEditor, messageRows } from './ron_editor.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
 
         // ── Application state ───────────────────────────────────────
 
@@ -1382,8 +1382,8 @@ Visual(
         }
 
 
-        const bindings = new URL('./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0', import.meta.url);
-        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0', import.meta.url);
+        const bindings = new URL('./demos-pkg/towers_demos.js?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264', import.meta.url);
+        const wasmURL = new URL('./demos-pkg/towers_demos_bg.wasm?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264', import.meta.url);
         const workerURL = new URL('./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0', import.meta.url);
         let binary, live, overlay, replacing;
         let sceneChange = null;
@@ -1559,7 +1559,7 @@ Visual(
                 // Wasm download or shader pack is needed by the worker.
                 let api;
                 [api, {createLiveRenderer}, renderer, binary] = await Promise.all([
-                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712'),
+                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46'),
                     fetch(wasmURL).then(response => {
                         if (!response.ok) throw Error('Wasm HTTP ' + response.status);
                         return response.headers.get('Content-Type')?.startsWith('application/wasm')
@@ -1882,7 +1882,8 @@ Visual(
         slotRange.addEventListener('keyup', e => {
             if (arrows.includes(e.key) || e.key === 'Enter') commitSlots();
         });
-        slotRange.addEventListener('blur', commitSlots);
+        // Opening the lab moves the focus. The slider is then waiting for the lab's own number.
+        slotRange.addEventListener('blur', () => { if (committedSlots !== undefined) commitSlots(); });
         slotRange.addEventListener('change', () => {
             if (pointer === null && !pressing) commitSlots();
         });

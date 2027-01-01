@@ -38,7 +38,8 @@ export function node(tag, text, cls) {
 export function token({key,x,y}) { return key + '@' + x + ',' + y; }
 export function position({x,y}) { return '(' + x + ', ' + y + ')'; }
 // Return a function that moves the aim without drawing the board again.
-export function draw(overlay, view, facts, additions) {
+// The first `built` additions stand since an earlier round.
+export function draw(overlay, view, facts, additions, built = 0) {
     const [cols,rows] = facts.grid;
     const part = document.createDocumentFragment();
     const layout = view.layout(overlay.getBoundingClientRect());
@@ -106,7 +107,7 @@ export function draw(overlay, view, facts, additions) {
         label.style.cssText = 'position:absolute; bottom:100%; color:#ffbf9a; font-size:12px';
         ring.append(label);
     });
-    additions.forEach(({x,y},i) => mark([x,y],'addition','').append(node('b',i+1)));
+    additions.forEach(({x,y},i) => mark([x,y],i < built ? 'addition built' : 'addition','').append(node('b',i+1)));
     overlay.replaceChildren(part);
     return (point,kind,reach) => {
         for (const hint of overlay.querySelectorAll('.refused,.aim,.reach')) hint.remove();

@@ -2,14 +2,14 @@
 // battle has a clock, and the player can draw any moment of it, so pause,
 // speed, the time slider and restart only change the moment the page asks
 // for. Planning, playing, editing and full screen all share that display.
-import { choices, missions } from './mission_plans.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-import { loadPlan } from './mission_plan.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-import { createFullScreen, watchPixels } from './full_screen.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-import { gestures } from './gestures.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
-import { createRonEditor, messageRows } from './ron_editor.mjs?v=654ae3bc9536941f74c3494a9f56848edb1b2278a1ed8aa61c96eeeee8304712';
+import { choices, missions } from './mission_plans.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { atRound, loadPlan } from './mission_plan.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { createFullScreen, watchPixels } from './full_screen.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { gestures } from './gestures.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { createRonEditor, messageRows } from './ron_editor.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
 
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const query = new URLSearchParams(location.search);
@@ -33,8 +33,8 @@ async function readBytes(path, signal) {
 
 let runtime;
 function loadRuntime() {
-    runtime ??= import('./demos-pkg/towers_demos.js?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0').then(async bindings => {
-        await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=ffd0f671f7a27f49d49e940d18fe724ab121b025d0f2718b44dc4b695f69a8b0', import.meta.url)});
+    runtime ??= import('./demos-pkg/towers_demos.js?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264').then(async bindings => {
+        await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264', import.meta.url)});
         return bindings;
     });
     // A failed download can succeed on the next try.
@@ -46,6 +46,7 @@ const loadCompiler = () => import('./visual_worker.js?v=bbd719a6d8d2222d17c02a31
 
 const minutes = seconds => Math.floor(seconds/60) + ':' + String(Math.floor(seconds%60)).padStart(2,'0');
 const plural = (n,word) => n + ' ' + word + (Number(n)===1 ? '' : 's');
+const alive = lives => Number(lives)===1 ? '1 life' : lives + ' lives';
 
 export function mount(selections) {
     const $ = id => document.getElementById(id);
@@ -65,6 +66,9 @@ export function mount(selections) {
     let key, plan, texts, accepted, fixed, offers, selected, aim, chosen, mark, request;
     // The battle
     let mode = 'loading', length, state, untold = [], actors, notes, finish, scrubbing = false, resume = false;
+    let roundHeld = false;      // This battle has held its round.
+    let coming, planned = 0;    // The round after a held one, and when planning last began.
+    const parked = new Map();   // Rounds under way in missions the player has left.
     // Shaders: idle, warming, ready or unavailable
     let boost = 'idle', hold, spare;
     let editor;
@@ -91,7 +95,13 @@ export function mount(selections) {
         $('orders').hidden = $('guide').hidden = !planning;
         $('source').hidden = !plan;
         $('heading').textContent = battling ? 'Battle notes' : 'Your plan';
-        if (!battling) $('result').hidden = true;
+        if (!battling) {
+            $('result').hidden = true;
+            roundHeld = false;
+            coming = undefined;
+        }
+        if (planning) planned = performance.now();
+        markRounds();
         canvas?.setAttribute('aria-label',planning ?
             'Battlefield. Tap a cell to aim, or use the arrow keys and Enter.' : 'Battle');
         fullScreen.show();
@@ -131,13 +141,34 @@ export function mount(selections) {
         $('report').querySelector('div').replaceChildren(...lines);
     }
 
+    // A held round has a tick. The one to play stands out.
+    function markRounds() {
+        const total = plan?.rounds.length ?? 0, now = total && plan.round + (roundHeld ? 1 : 0);
+        for (const list of document.querySelectorAll('.rounds')) {
+            list.hidden = !total;
+            while (list.children.length > total) list.lastElementChild.remove();
+            while (list.children.length < total) list.append(node('li'));
+            Array.from(list.children,(mark,i) => {
+                text(mark,i < now ? '✓' : String(i+1));
+                mark.classList.toggle('held',i < now);
+                if (i===now) mark.setAttribute('aria-current','step');
+                else mark.removeAttribute('aria-current');
+                mark.setAttribute('aria-label','Round ' + (i+1) + (i < now ? ', held' : ''));
+            });
+        }
+        // A screen reader hears the next round's report.
+        $('goal').setAttribute('aria-live',total ? 'polite' : 'off');
+        text($('scout'),total ? plan.intent : '');
+    }
+
     function counters({rounds,enemies,lives}) {
-        const before = Number($('lives').textContent);
+        const before = Number($('lives').textContent), total = plan?.rounds.length;
+        if (total) rounds = (plan.round+1) + ' of ' + total;
         text($('round'),String(rounds));
         text($('enemies'),String(enemies));
         text($('lives'),String(lives));
         text($('tally'),'Round ' + rounds + ' · ' + (enemies===1 ? '1 enemy' : enemies + ' enemies') + ' · ' +
-            (Number(lives)===1 ? '1 life' : lives + ' lives'));
+            alive(lives));
         if (mode==='battle' && Number(lives) < before) {
             $('lives').dataset.hit = '';
             setTimeout(() => delete $('lives').dataset.hit,60);
@@ -254,7 +285,7 @@ export function mount(selections) {
             const opening = open();
             mine = session;   // It counts as a new session from the first step.
             if (!await opening) return;
-            const report = offer(source,accepted ?? source.compose([]),true);
+            const report = offer(source,accepted ?? source.compose(source.standing),true);
             if (!report.accepted) throw refused(report);
             diagnostics(report.rows);
             describe();
@@ -268,6 +299,11 @@ export function mount(selections) {
     }
 
     async function fetchPlan() {
+        const kept = parked.get(key);
+        if (kept) {
+            texts = kept.texts;
+            return kept.plan;
+        }
         const mine = session, found = new Map();
         const source = await loadPlan(missions,key,async path => {
             const bytes = await readBytes(path,life.signal);
@@ -277,7 +313,7 @@ export function mount(selections) {
         const decoder = new TextDecoder();
         // Another mission may have opened since. Its text stays.
         if (mine === session) texts = Array.from(found,([path,bytes]) => ({path,text:decoder.decode(bytes)}));
-        return source;
+        return atRound(source);
     }
 
     function address(plan) {
@@ -289,6 +325,10 @@ export function mount(selections) {
     // Change mission without loading the page, the runtime or a device again.
     async function visit(next, push = true) {
         if (next===key && plan) return;
+        // Held rounds wait for the player's return. A finished mission starts afresh.
+        const due = roundHeld ? coming : plan;
+        if (due?.round) parked.set(key,{plan:due,texts});
+        else if (plan) parked.delete(key);
         key = next;
         plan = accepted = fixed = offers = selected = aim = chosen = request = undefined;
         length = finish = state = undefined;
@@ -313,7 +353,7 @@ export function mount(selections) {
             // The veil paints before the catalogue keeps the page busy.
             await new Promise(resolve => setTimeout(resolve,30));
             if (mine !== session) return;
-            const report = offer(source,source.compose([]),true);
+            const report = offer(source,source.compose(source.standing),true);
             if (!report.accepted) throw refused(report);
             diagnostics(report.rows);
             describe();
@@ -325,7 +365,7 @@ export function mount(selections) {
     }
 
     function menu() {
-        const listed = choices.filter(choice => choice.key!=='crossing' || key==='crossing');
+        const listed = choices;
         const at = listed.findIndex(choice => choice.key===key);
         const address = choice => './mission.html?' + new URLSearchParams({...Object.fromEntries(query),plan:choice.key});
         $('mission').replaceChildren(...listed.map(choice => new Option(choice.title,choice.key,false,choice.key===key)));
@@ -356,7 +396,8 @@ export function mount(selections) {
     // ── One animation frame ─────────────────────────────────────────
     function turn(now) {
         requestAnimationFrame(turn);
-        if (document.hidden || !stage) return;
+        // There is nothing to draw between two missions.
+        if (document.hidden || !stage || !fixed) return;
         const at = visible(now);
         try {
             const moment = hold?.drawing ? hold.at : mode==='battle' ? clock.tick(at) : undefined;
@@ -466,10 +507,75 @@ export function mount(selections) {
         text(card.querySelector('strong'),won ? 'Victory' : lost ? 'Defeat' :
             finish.type==='broken' ? 'The battle stopped' : 'Undecided');
         text(card.querySelector('p'),finish.type==='broken' ? 'See the mission diagnostics.' :
-            (won || lost ? '' : 'Time ran out · ') + (Number(lives)===1 ? '1 life' : lives + ' lives') + ' left · ' + minutes(length.seconds));
+            (won || lost ? '' : 'Time ran out · ') + alive(lives) + ' left · ' + minutes(length.seconds));
+        roundOver(won,Number(lives));
         $('prior').textContent = 'Last battle · ' + card.querySelector('strong').textContent + ' · ' +
             card.querySelector('p').textContent;
         fullScreen.show();
+    }
+
+    // With rounds, the card's main button leads on: to the next round, to
+    // another try at this one, or from the last one back to the first.
+    function roundOver(won, lives) {
+        const {round,rounds,reward} = plan, many = rounds.length > 0, last = won && !reward;
+        const main = $('onward'), afresh = $('afresh'), now = 'Round ' + (round+1);
+        const over = () => enter(plan.first(),'Round 1 again, with a full purse and no towers.');
+        main.hidden = !many;
+        $('stars').hidden = !many || !last;
+        afresh.hidden = !many || won || !round;
+        afresh.onclick = lead(over);
+        $('again').hidden = !afresh.hidden;
+        $('again').classList.toggle('main',!many);
+        $('revise').hidden = many;
+        if (!many) return;
+        roundHeld = won;
+        markRounds();
+        $('next').hidden = !last;
+        const [title,line] = $('result').querySelectorAll('strong,p');
+        if (last) {
+            const stars = plan.stars(lives,fixed.lives);
+            $('stars').setAttribute('aria-label',stars + ' of 3 stars');
+            $('stars').replaceChildren(...[1,2,3].map(n => node('i','★',n <= stars ? 'won' : '')));
+            text(line,'All ' + rounds.length + ' rounds held · ' + alive(lives) + ' left');
+            text(main,'Start over');
+            main.onclick = lead(over);
+        } else if (won) {
+            text(title,now + ' held');
+            text(line,'+' + reward + ' coins · ' + alive(lives) + ' left');
+            text(main,'Build for round ' + (round+2));
+            coming = plan.next(lives,accepted.placements.map(token),fixed.lives);
+            main.onclick = lead(() => enter(coming,'Round ' + (round+2) + '. You earned ' + reward + ' coins.'));
+        } else {
+            text(line,now + ' · ' + line.textContent);
+            text(main,'Try round ' + (round+1) + ' again');
+            main.onclick = lead(() => {
+                revise();
+                say(now + ' again, with ' + alive(fixed.lives) + '.','good');
+            });
+        }
+    }
+
+    // The button is about to vanish. Someone on the keyboard goes on at the map.
+    const lead = go => ({currentTarget}) => {
+        const keyed = currentTarget.matches(':focus-visible');
+        go();
+        if (keyed) canvas?.focus({preventScroll:true});
+    };
+
+    // Play another round. The display stays. It takes the round as a later plan.
+    function enter(next, message) {
+        if (mode!=='battle' || hold) return;
+        fixed = undefined;
+        let report;
+        try { report = offer(next,next.compose(next.standing),false); }
+        catch (error) { return stopped(error); }
+        if (!report.accepted) return fail(refused(report));
+        clock.pause();
+        clock.seek(0);
+        diagnostics(report.rows);
+        describe();
+        setMode('plan');
+        showPlan(message,'good');
     }
 
     // Ticks on the slider: a new round is pale, a lost life is red.
@@ -541,9 +647,10 @@ export function mount(selections) {
     }
     slider.addEventListener('pointerdown',grab);
     slider.addEventListener('input',() => {
-        const held = scrubbing;
+        const held = scrubbing, seconds = slider.valueAsNumber;
         grab();
-        seek(slider.valueAsNumber*1000);
+        // The slider moves in hundredths, so its last stop can lie just before the end.
+        seek(clock.end/1000-seconds < .01 ? clock.end : seconds*1000);
         // A key press has no release of its own here.
         if (!held && !slider.matches(':active')) drop();
     });
@@ -587,7 +694,12 @@ export function mount(selections) {
     function showPlan(message, kind) {
         const {placements,remaining,budget} = accepted;
         text($('balance'),remaining + ' of ' + budget + ' left');
-        $('undo').disabled = $('clear').disabled = !placements.length;
+        // Towers from earlier rounds stay where they are.
+        const built = plan.standing.length, turn = plan.rounds.length && plan.round+1;
+        $('undo').disabled = $('clear').disabled = placements.length <= built;
+        $('clear').title = built ? 'Remove the towers of this round' : 'Remove every tower';
+        $('clear').setAttribute('aria-label',$('clear').title);
+        text($('start'),turn ? 'Start round ' + turn : 'Start battle');
         $('offers').replaceChildren(...Array.from(offers.values(),({offer,detail}) => {
             const button = node('button');
             button.setAttribute('aria-pressed',String(selected===offer));
@@ -605,10 +717,10 @@ export function mount(selections) {
             remove.setAttribute('aria-label','Remove tower ' + (i+1));
             find.onclick = () => { bring([item.x,item.y]); pick(i); };
             remove.onclick = () => dismiss(i);
-            li.append(find,remove);
+            li.append(find,i < built ? node('small','Stays') : remove);
             return li;
         }));
-        text($('command'),['node scripts/plan_mission.mjs',key,...placements.map(token)].join(' '));
+        text($('command'),['node scripts/plan_mission.mjs',key,...placements.map(token),...plan.flags].join(' '));
         $('script').hidden = false;
         $('place').hidden = true;
         say(message ?? hint(),kind);
@@ -633,7 +745,7 @@ export function mount(selections) {
         if (margins !== beyond) $('margins').style.borderWidth = margins = beyond;
         if (mode!=='plan' || !fixed) return;
         view = projection(fixed,camera);
-        mark = draw(overlay,view,fixed,accepted.placements);
+        mark = draw(overlay,view,fixed,accepted.placements,plan.standing.length);
         if (aim) mark(aim,'aim',detail(selected.key).range/fixed.cell);
         else if (chosen !== undefined) {
             const {key,x,y} = accepted.placements[chosen];
@@ -677,6 +789,7 @@ export function mount(selections) {
         const {key,x,y} = accepted.placements[index];
         const {offer,detail:{name,range}} = offers.get(key);
         mark?.([x,y],'aim',range/fixed.cell);
+        if (index < plan.standing.length) return say(name + ' ' + position({x,y}) + ' stays from an earlier round. ' + offer.role);
         say(name + ' ' + position({x,y}) + '. ' + offer.role);
         act('Remove · +' + offer.price,() => dismiss(index));
     }
@@ -707,12 +820,13 @@ export function mount(selections) {
         change([...accepted.placements.map(token),token({key:selected.key,x,y})],name + ' ' + position({x,y}) + ' placed.',cell);
     }
     function dismiss(index) {
+        if (index < plan.standing.length) return;
         const {key} = accepted.placements[index];
         change(accepted.placements.filter((_,i) => i!==index).map(token),
             detail(key).name + ' removed. ' + offers.get(key).offer.price + ' refunded.');
     }
     $('undo').onclick = () => dismiss(accepted.placements.length-1);
-    $('clear').onclick = () => change([],'Every tower removed.');
+    $('clear').onclick = () => change(plan.standing,plan.standing.length ? 'The towers of this round removed.' : 'Every tower removed.');
 
     // ── Camera, touch and keys ──────────────────────────────────────
     function look(next, kind = 'free') {
@@ -762,6 +876,8 @@ export function mount(selections) {
                     if (!fullScreen.woke) fullScreen.rest();
                     return;
                 }
+                // The second half of a double click on a button that has just gone.
+                if (event.timeStamp-planned < 400) return;
                 const cell = cellAt(event);
                 if (!cell) {
                     clearAim();
@@ -871,8 +987,8 @@ export function mount(selections) {
     $('enter').onclick = fullScreen.enter;
     $('leave').onclick = fullScreen.leave;
     window.addEventListener('popstate',() => {
-        const next = new URLSearchParams(location.search).get('plan') ?? selections[0];
-        if (next && next!==key) void visit(next,false);
+        const next = new URLSearchParams(location.search).get('plan') ?? choices[0].key;
+        if (next!==key) void visit(next,false);
     });
 
     function settings(open) {
@@ -1042,19 +1158,21 @@ export function mount(selections) {
     async function compile() {
         const mine = editor, files = editor.files();
         const byPath = new Map(files.map(file => [file.path,file.text]));
-        let source;
-        try { source = await loadPlan(missions,key,path => encoder.encode(byPath.get(path))); }
+        let edited;
+        try { edited = await loadPlan(missions,key,path => encoder.encode(byPath.get(path))); }
         catch (error) { return mine.report(messages([],String(error.message ?? error))); }
         if (editor !== mine) return;
         if (!stage) return mine.report(messages([],'The display is not ready.'));
         const kept = accepted.placements.map(token);
-        let input, note = '';
+        let source = plan.again(edited), input, note = '';
+        const empty = () => (source = plan.again(edited,[])).compose([]);
         try { input = source.compose(kept); }
-        catch { input = source.compose([]); note = 'Your towers no longer fit the budget, so the plan is empty.'; }
+        catch { input = empty(); note = 'Your towers no longer fit the budget, so the plan is empty.'; }
         let report = offer(source,input,true);
         if (!report.accepted && input.placements.length && report.rows.some(row => row.type==='setup' && row.placement)) {
             note = 'Your towers no longer fit the map, so the plan is empty.';
-            report = offer(source,source.compose([]),true);
+            input = empty();
+            report = offer(source,input,true);
         }
         const result = messages(report.rows,report.error);
         if (report.accepted) result.problem = {severity:'note',message:'Mission compiled. ' + note,place:'',line:null,column:null};
@@ -1087,7 +1205,7 @@ export function mount(selections) {
     });
     try {
         if (selections.length < 2 && selections.every(name => choices.some(choice => choice.key===name)))
-            key = selections[0] ?? choices.find(choice => choice.key!=='crossing').key;
+            key = selections[0] ?? choices[0].key;
         const first = menu();
         // The first battle can ask for its size before the watcher tells it.
         fit([viewport.clientWidth,viewport.clientHeight].map(n => Math.round(n*devicePixelRatio)));

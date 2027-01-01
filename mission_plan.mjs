@@ -100,8 +100,8 @@ function declaration(text, mission, mod) {
         && text.indexOf(marker, prefix.length) < 0 && utf8.encode(line).length <= 16384,
         'Expected one // @towers-plan array on the first line (16 KiB maximum)');
     const data = JSON.parse(line.slice(prefix.length));
-    const [id,seed,samples,budget,intent,rows] = data;
-    requireValue(data.length === 6 && id === mission && prose(intent) && Array.isArray(rows)
+    const [id,seed,samples,budget,intent,rows,stages=[]] = data;
+    requireValue((data.length === 6 || data.length === 7) && id === mission && prose(intent) && Array.isArray(rows)
         && rows.length, 'Invalid declaration for ' + mission);
     number(seed,U64,'seed');
     number(samples,U32,'sample count',true);
@@ -120,7 +120,21 @@ function declaration(text, mission, mod) {
         number(price,I64,'price',true);
         byKey.set(key, Object.freeze({key,kind,base,offered,price,role}));
     }
-    return {seed,samples,budget,intent,byKey};
+    // Optional rounds with building between them. Each is a complete mission on
+    // the same ground. The host carries towers, lives and coins across.
+    requireValue(Array.isArray(stages) && (data.length === 6 || stages.length > 1), 'Invalid round list');
+    const missions = new Set();
+    const rounds = stages.map((row,i) => {
+        requireValue(Array.isArray(row) && row.length === 3, 'Invalid round');
+        const [stage,income,scout] = row;
+        requireValue(address(stage,mod,'mission') && !missions.has(stage) && (i || stage === mission)
+            && prose(scout), 'Invalid or repeated round');
+        missions.add(stage);
+        number(income,I64,'round income');
+        requireValue(i || income === '0', 'The first round spends the starting budget');
+        return Object.freeze({mission:stage,income,scout});
+    });
+    return {seed,samples,budget,intent,byKey,rounds:Object.freeze(rounds)};
 }
 
 export async function loadPlan(missions, key, readBytes) {
@@ -131,14 +145,19 @@ export async function loadPlan(missions, key, readBytes) {
         requireValue(path === paths.at(-1) || !text.includes(marker), 'Unexpected plan marker in ' + path);
         original.push(Object.freeze({mod,path,text}));
     }
-    const {seed,samples,budget,intent,byKey} = declaration(original.at(-1).text,mission,mod);
+    const {seed,samples,budget,intent,byKey,rounds} = declaration(original.at(-1).text,mission,mod);
     const offers = Object.freeze([...byKey.values()]);
     const classes = offers.map(o => o.kind + '(id:"' + o.offered + '",extends:"' + o.base + '",cost:' + o.price + ')');
     original.push(Object.freeze({mod,path:'plan/offers.ron',text:'[' + classes.join(',') + ']\n'}));
 
-    function compose(tokens) {
+    // `round` counts from zero. `lives` replaces the authored count for a later round.
+    function compose(tokens, {round = 0, lives} = {}) {
         requireValue(Array.isArray(tokens), 'Expected an ordered list of placements');
-        let balance = BigInt(budget);
+        requireValue(Number.isSafeInteger(round) && round >= 0 && round < Math.max(1,rounds.length)
+            && (lives === undefined || (Number.isSafeInteger(lives) && lives > 0)), 'Invalid round or lives');
+        const played = rounds[round]?.mission ?? mission;
+        const purse = rounds.slice(0,round+1).reduce((sum,r) => sum + BigInt(r.income), BigInt(budget));
+        let balance = purse;
         const placements = [], additions = [];
         for (const token of tokens) {
             const parts = typeof token === 'string' && /^([a-z0-9_]+)@([0-9]+),([0-9]+)$/.exec(token);
@@ -154,13 +173,41 @@ export async function loadPlan(missions, key, readBytes) {
             additions.push('PlacedTower(tower:"' + offer.offered + '",grid_pos:(' + x + ',' + y + '))');
         }
         const sources = [...original];
-        if (additions.length) {
-            const text = '[Patch(target:"' + mission + '",fields:{"initial_entities.towers":Append(['
-                + additions.join(',') + '])})]\n';
+        if (additions.length || lives !== undefined) {
+            const fields = [];
+            if (lives !== undefined) fields.push('"player_lives":' + lives);
+            if (additions.length) fields.push('"initial_entities.towers":Append([' + additions.join(',') + '])');
+            const text = '[Patch(target:"' + played + '",fields:{' + fields.join(',') + '})]\n';
             sources.push(Object.freeze({mod,path:'plan/layout.ron',text}));
         }
-        return Object.freeze({key,mission,seed,samples,budget,remaining:String(balance),
+        return Object.freeze({key,mission:played,seed,samples,budget:String(purse),remaining:String(balance),
             placements:Object.freeze(placements),sources:Object.freeze(sources)});
     }
-    return Object.freeze({intent,offers,samples,budget,compose});
+    return Object.freeze({intent,offers,samples,budget,rounds,compose});
+}
+
+// The plan of one round. The page uses it like any other plan. `standing` lists
+// the towers of earlier rounds, which come first in every order. `full` is the
+// number of lives the whole mission began with.
+export function atRound(plan, {round = 0, lives, standing = [], full} = {}) {
+    const {rounds} = plan, turn = rounds[round];
+    // An edited mission can have fewer rounds than before.
+    if (round && !turn) return atRound(plan);
+    return Object.freeze({...plan, round, standing:Object.freeze([...standing]),
+        intent:turn?.scout ?? plan.intent,
+        // How the command line asks for this round.
+        flags:turn ? ['--round',round+1,...(lives === undefined ? [] : ['--lives',lives])] : [],
+        // What holding this round earns. Nothing follows the last one.
+        reward:rounds[round+1]?.income,
+        compose:tokens => plan.compose(tokens,{round,lives}),
+        // The same round of an edited mission, with these towers standing.
+        again:(edited, towers = standing) => atRound(edited,{round,lives,standing:towers,full}),
+        // `began` is the number of lives this round started with.
+        next:(left, towers, began) =>
+            atRound(plan,{round:round+1,lives:left,standing:towers,full:full ?? began}),
+        first:() => atRound(plan),
+        stars(left, began) {
+            const of = full ?? began;
+            return left*5 >= of*4 ? 3 : left*5 >= of*2 ? 2 : 1;
+        }});
 }
