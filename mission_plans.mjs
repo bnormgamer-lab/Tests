@@ -1,5 +1,5 @@
 // Trusted, ordered mission sources. The address bar selects only a key.
-import { defineMissions } from './mission_plan.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { defineMissions } from './mission_plan.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
 
 export const { choices, missions } = defineMissions([
     {
@@ -8,38 +8,31 @@ export const { choices, missions } = defineMissions([
     },
     {
         key: 'post', title: 'The Last Post', display: 'pitched',
-        mod: 'cabinet', mission: 'cabinet:mission:post',
-        paths: ['assets/missions/cabinet/post_map.ron', 'assets/missions/cabinet/post.ron'],
+        mod: 'cabinet', mission: 'cabinet:mission:post', paths: ['assets/missions/cabinet/post.ron'],
     },
     {
         key: 'stag', title: 'The Porcelain Stag', display: 'pitched',
-        mod: 'cabinet', mission: 'cabinet:mission:stag',
-        paths: ['assets/missions/cabinet/stag_map.ron', 'assets/missions/cabinet/stag.ron'],
+        mod: 'cabinet', mission: 'cabinet:mission:stag', paths: ['assets/missions/cabinet/stag.ron'],
     },
     {
         key: 'bell', title: 'The Second Bell', display: 'pitched',
-        mod: 'cabinet', mission: 'cabinet:mission:bell',
-        paths: ['assets/missions/cabinet/bell_map.ron', 'assets/missions/cabinet/bell.ron'],
+        mod: 'cabinet', mission: 'cabinet:mission:bell', paths: ['assets/missions/cabinet/bell.ron'],
     },
     {
         key: 'change', title: 'Small Change', display: 'pitched',
-        mod: 'cabinet', mission: 'cabinet:mission:change',
-        paths: ['assets/missions/cabinet/change_map.ron', 'assets/missions/cabinet/change.ron'],
+        mod: 'cabinet', mission: 'cabinet:mission:change', paths: ['assets/missions/cabinet/change.ron'],
     },
     {
         key: 'mill', title: 'The Silk Mill', display: 'pitched',
-        mod: 'cabinet', mission: 'cabinet:mission:mill',
-        paths: ['assets/missions/cabinet/mill_map.ron', 'assets/missions/cabinet/mill.ron'],
+        mod: 'cabinet', mission: 'cabinet:mission:mill', paths: ['assets/missions/cabinet/mill.ron'],
     },
     {
         key: 'mask', title: 'The Mask Ball', display: 'pitched',
-        mod: 'cabinet', mission: 'cabinet:mission:mask',
-        paths: ['assets/missions/cabinet/mask_map.ron', 'assets/missions/cabinet/mask.ron'],
+        mod: 'cabinet', mission: 'cabinet:mission:mask', paths: ['assets/missions/cabinet/mask.ron'],
     },
     {
         key: 'chair', title: 'The Empty Chair', display: 'pitched',
-        mod: 'cabinet', mission: 'cabinet:mission:chair',
-        paths: ['assets/missions/cabinet/chair_map.ron', 'assets/missions/cabinet/chair.ron'],
+        mod: 'cabinet', mission: 'cabinet:mission:chair', paths: ['assets/missions/cabinet/chair.ron'],
     },
     {
         key: 'garden', title: 'The Black Powder Garden', display: 'pitched',

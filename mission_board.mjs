@@ -39,10 +39,10 @@ export function token({key,x,y}) { return key + '@' + x + ',' + y; }
 export function position({x,y}) { return '(' + x + ', ' + y + ')'; }
 // Return a function that moves the aim without drawing the board again.
 // The first `built` additions stand since an earlier round.
-export function draw(overlay, view, facts, additions, built = 0) {
+export function draw(overlay, view, facts, additions, built = 0, box = overlay.getBoundingClientRect()) {
     const [cols,rows] = facts.grid;
     const part = document.createDocumentFragment();
-    const layout = view.layout(overlay.getBoundingClientRect());
+    const layout = view.layout(box);
     if (!layout) {
         overlay.replaceChildren();
         return () => {};

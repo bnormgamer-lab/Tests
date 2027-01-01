@@ -2,14 +2,14 @@
 // battle has a clock, and the player can draw any moment of it, so pause,
 // speed, the time slider and restart only change the moment the page asks
 // for. Planning, playing, editing and full screen all share that display.
-import { choices, missions } from './mission_plans.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
-import { atRound, loadPlan } from './mission_plan.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
-import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
-import { createFullScreen, watchPixels } from './full_screen.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
-import { gestures } from './gestures.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
-import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
-import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
-import { createRonEditor, messageRows } from './ron_editor.mjs?v=87109ade61d5ddbbeb487d50eca8079144ba7bd04e2f5404b1b2e6ec2738cb46';
+import { choices, missions } from './mission_plans.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+import { atRound, loadPlan } from './mission_plan.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+import { createFullScreen, watchPixels } from './full_screen.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+import { gestures } from './gestures.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+import { createRonEditor, messageRows } from './ron_editor.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
 
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const query = new URLSearchParams(location.search);
@@ -33,8 +33,8 @@ async function readBytes(path, signal) {
 
 let runtime;
 function loadRuntime() {
-    runtime ??= import('./demos-pkg/towers_demos.js?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264').then(async bindings => {
-        await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=7fe8462116b7f978914d3c982dc729e2e9af73336008f761304778bc91129264', import.meta.url)});
+    runtime ??= import('./demos-pkg/towers_demos.js?v=67ff43a991c50935fe482981d37d5e56290fd1fec362bb74ca40590c64b1914b').then(async bindings => {
+        await bindings.default({module_or_path:new URL('./demos-pkg/towers_demos_bg.wasm?v=67ff43a991c50935fe482981d37d5e56290fd1fec362bb74ca40590c64b1914b', import.meta.url)});
         return bindings;
     });
     // A failed download can succeed on the next try.
@@ -59,7 +59,7 @@ export function mount(selections) {
 
     // The display
     let api, stage, canvas, listening, session = 0, restored = -Infinity;
-    let camera = inspection(), shown, framing = 'fit', view, native = [0,0], margins;
+    let camera = inspection(), shown, framing = 'fit', filled = false, view, native = [0,0], margins;
     const share = {page:undefined, full:1};
     let verified = [], pictured = 0;
     // The mission and its plan
@@ -73,15 +73,38 @@ export function mount(selections) {
     let boost = 'idle', hold, spare;
     let editor;
 
+    // A phone held sideways has room for the whole map and the controls beside
+    // it. Fill gives the map the whole screen, as on any other.
+    const beside = () => fullScreen.sideways && !filled;
+    function arrange(next) {
+        filled = false;
+        framing = next;
+        theatre.toggleAttribute('data-beside',beside());
+        look(camera,framing);
+    }
+    function settle(free) {
+        arrange(free ? 'free' : fullScreen.sideways ? 'fit' : 'fill');
+        // On the page the map has the phone's short side. On the smallest phones the controls would leave it less.
+        if (beside() && viewport.clientWidth < theatre.clientHeight-24) fill();
+    }
+    function fill() {
+        filled = true;
+        theatre.toggleAttribute('data-beside',false);
+        look(camera,framing==='free' ? 'free' : 'fill');
+    }
     const fullScreen = createFullScreen(theatre,{
-        open() { framing = camera.pose[0] > 1 ? 'free' : 'fill'; },
+        open() { settle(camera.pose[0] > 1); },
         close() {
             settings(false);
-            if (framing==='fill') framing = 'fit';
+            arrange(framing==='fill' ? 'fit' : framing);
         },
-        busy:() => mode!=='battle' || !clock.playing || hold || scrubbing || !$('settings').hidden,
+        faced() { settle(framing==='free'); },
+        busy:() => beside() || mode!=='battle' || !clock.playing || hold || scrubbing || !$('settings').hidden,
         address:() => address(key).href,
     });
+    // A line can end only between two of these. There are no enemies yet while planning.
+    const tally = ['','near',''].map(kind => node('span',undefined,kind));
+    $('tally').append(tally[0],' ',tally[1],' ',tally[2]);
     const text = (element,value) => { if (element.textContent !== value) element.textContent = value; };
 
     // ── What the page says ──────────────────────────────────────────
@@ -167,8 +190,8 @@ export function mount(selections) {
         text($('round'),String(rounds));
         text($('enemies'),String(enemies));
         text($('lives'),String(lives));
-        text($('tally'),'Round ' + rounds + ' · ' + (enemies===1 ? '1 enemy' : enemies + ' enemies') + ' · ' +
-            alive(lives));
+        ['Round ' + rounds + ' ·',(enemies===1 ? '1 enemy' : enemies + ' enemies') + ' ·',alive(lives)]
+            .forEach((words,i) => text(tally[i],words));
         if (mode==='battle' && Number(lives) < before) {
             $('lives').dataset.hit = '';
             setTimeout(() => delete $('lives').dataset.hit,60);
@@ -339,7 +362,7 @@ export function mount(selections) {
         $('prior').textContent = '';
         clock.pause();
         clock.seek(0);
-        look(inspection(1,.5,.5,camera.aspect),fullScreen.active ? 'fill' : 'fit');
+        look(inspection(1,.5,.5,camera.aspect),fullScreen.active && !beside() ? 'fill' : 'fit');
         const {title} = menu();
         setMode('loading');
         veil(title,'Preparing the map');
@@ -646,6 +669,16 @@ export function mount(selections) {
         if (resume && clock.time < clock.end) clock.play();
     }
     slider.addEventListener('pointerdown',grab);
+    // A browser moves a slider by a finger's way across the phone's own screen.
+    // On a stage that the page turned, that way misses the slider's.
+    function slide(event) {
+        if (!scrubbing || !fullScreen.turned) return;
+        const {left,width} = fullScreen.rect(slider), thumb = 18;
+        slider.value = slider.max * (fullScreen.point(event).x-left-thumb/2) / (width-thumb);
+        slider.dispatchEvent(new Event('input'));
+    }
+    for (const name of ['pointerdown','pointermove']) slider.addEventListener(name,slide);
+    slider.addEventListener('touchstart',event => { if (fullScreen.turned) event.preventDefault(); },{passive:false});
     slider.addEventListener('input',() => {
         const held = scrubbing, seconds = slider.valueAsNumber;
         grab();
@@ -745,7 +778,7 @@ export function mount(selections) {
         if (margins !== beyond) $('margins').style.borderWidth = margins = beyond;
         if (mode!=='plan' || !fixed) return;
         view = projection(fixed,camera);
-        mark = draw(overlay,view,fixed,accepted.placements,plan.standing.length);
+        mark = draw(overlay,view,fixed,accepted.placements,plan.standing.length,fullScreen.rect(overlay));
         if (aim) mark(aim,'aim',detail(selected.key).range/fixed.cell);
         else if (chosen !== undefined) {
             const {key,x,y} = accepted.placements[chosen];
@@ -837,15 +870,18 @@ export function mount(selections) {
         text($('scale'),Math.round(scale*100) + '%');
         $('closer').disabled = scale >= maxScale;
         $('wider').disabled = scale <= 1;
-        const whole = scale > 1 || camera.cover < 1.02;
-        $('frame').hidden = scale <= 1 && camera.cover < 1.02;
-        text($('frame'),whole ? 'Fit' : 'Fill');
-        $('frame').setAttribute('aria-label',whole ? 'Show the whole map' : 'Fill the screen');
+        const fills = scale <= 1 && (beside() || camera.cover >= 1.02);
+        $('frame').hidden = scale <= 1 && !fills && !filled;
+        text($('frame'),fills ? 'Fill' : 'Fit');
+        $('frame').setAttribute('aria-label',fills ? 'Fill the screen' : 'Show the whole map');
     }
     const zoom = (factor,u,v) => look(camera.zoom(Math.min(maxScale,Math.max(1,camera.pose[0]*factor)),u,v));
     function reframe(u, v) {
         // One control: the whole map, or the map filling the view.
-        if (camera.pose[0] > 1) look(inspection(1,.5,.5,camera.aspect),'fit');
+        if (camera.pose[0] > 1) {
+            if (filled) arrange('fit');
+            look(inspection(1,.5,.5,camera.aspect),'fit');
+        } else if (beside() && u===undefined) fill();
         else if (camera.cover >= 1.02) look(camera.zoom(camera.cover,u,v),'fill');
         else look(camera.zoom(2,u,v));
     }
@@ -853,9 +889,10 @@ export function mount(selections) {
     $('closer').onclick = () => zoom(1.25);
     $('wider').onclick = () => zoom(.8);
 
-    const box = () => viewport.getBoundingClientRect();
+    const box = () => fullScreen.rect(viewport);
     function cellAt(event) {
-        return view?.hit(box(),event.clientX,event.clientY) ?? null;
+        const {x,y} = fullScreen.point(event);
+        return view?.hit(box(),x,y) ?? null;
     }
 
     function listen() {
@@ -865,15 +902,15 @@ export function mount(selections) {
         gestures(canvas,{
             camera:() => camera,
             move:next => { if (next!==camera) look(next); },
-            viewport:box,
+            viewport:box, point:fullScreen.point,
             enabled:() => !hold && (mode==='plan' || mode==='battle'),
             tap(event,count) {
                 if (mode==='battle') {
                     if (count===2) {
-                        const {left,top,width,height} = box();
-                        return reframe((event.clientX-left)/width,(event.clientY-top)/height);
+                        const {left,top,width,height} = box(), {x,y} = fullScreen.point(event);
+                        return reframe((x-left)/width,(y-top)/height);
                     }
-                    if (!fullScreen.woke) fullScreen.rest();
+                    if (!fullScreen.woke && !beside()) fullScreen.rest();
                     return;
                 }
                 // The second half of a double click on a button that has just gone.
@@ -986,6 +1023,7 @@ export function mount(selections) {
     watchPixels(viewport,fit);
     $('enter').onclick = fullScreen.enter;
     $('leave').onclick = fullScreen.leave;
+    $('turn').onclick = fullScreen.lie;
     window.addEventListener('popstate',() => {
         const next = new URLSearchParams(location.search).get('plan') ?? choices[0].key;
         if (next!==key) void visit(next,false);

@@ -24,6 +24,7 @@ const centre = points => ({
 //                             drawing at (u,v) moved to (u2,v2), else held there
 //   move(camera)  show it
 //   viewport()  the drawing's client rectangle
+//   point(event)  where the pointer is, as {x,y} in the frame of that rectangle
 //   enabled()   false ends a gesture and ignores input
 //   press(event)       one pointer went down. Exactly one of these follows:
 //   tap(event, count)    it came up in place. The event is the press. count is 2
@@ -32,7 +33,7 @@ const centre = points => ({
 //   hover(event)       a mouse moved with no button down
 export function gestures(element, options, signal) {
     const {press:pressed = () => {}, tap = () => {}, cancel = () => {}, hover = () => {},
-        enabled = () => true} = options;
+        enabled = () => true, point = ({clientX:x,clientY:y}) => ({x,y})} = options;
     const contacts = new Set();     // every pointer down on the element
     const fingers = new Map();      // the one or two that steer, by pointer id
     let press, hold, tapped;
@@ -80,8 +81,7 @@ export function gestures(element, options, signal) {
             letGo();
             grip();
         }
-        finger.x = e.clientX;
-        finger.y = e.clientY;
+        Object.assign(finger,point(e));
         if (press && distance(press,finger) > travel) letGo();
         if (!press) steer();
     }
@@ -95,12 +95,12 @@ export function gestures(element, options, signal) {
         contacts.add(e.pointerId);
         if (!enabled() || fingers.size === 2) return;
         element.setPointerCapture(e.pointerId);
-        fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        fingers.set(e.pointerId,point(e));
         const alone = contacts.size === 1 && e.isPrimary;
         if (!alone) letGo();
         grip();
         if (alone) {
-            press = {x:e.clientX,y:e.clientY,event:e};
+            press = {...point(e),event:e};
             pressed(e);
         }
     },{signal});
@@ -147,7 +147,7 @@ export function gestures(element, options, signal) {
         const {left,top,width,height} = options.viewport();
         if (!(width > 0 && height > 0)) return false;
         const camera = options.camera();
-        const next = camera.zoom(scale,(e.clientX-left)/width,(e.clientY-top)/height);
+        const {x,y} = point(e), next = camera.zoom(scale,(x-left)/width,(y-top)/height);
         if (same(next.pose,camera.pose)) return false;
         options.move(next);
         return true;
