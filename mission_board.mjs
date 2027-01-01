@@ -37,9 +37,40 @@ export function node(tag, text, cls) {
 }
 export function token({key,x,y}) { return key + '@' + x + ',' + y; }
 export function position({x,y}) { return '(' + x + ', ' + y + ')'; }
-// Return a function that moves the aim without drawing the board again.
-// The first `built` additions stand since an earlier round.
-export function draw(overlay, view, facts, additions, built = 0, box = overlay.getBoundingClientRect()) {
+
+// Why a tower of one cell cannot stand, for each cell where that is known. The
+// reasons have the player's form and order. `lanes` holds the rows of this round
+// in web/mission_ground.mjs. Without them only the player knows the roads' cells.
+export function survey({terrain,blocks,pieces}, lanes) {
+    const faults = new Map();
+    const add = (cell,fault) => { if (!faults.has(String(cell))) faults.set(String(cell),Object.freeze(fault)); };
+    for (const cell of terrain) add(cell,{problem:'Terrain'});
+    blocks.forEach(({cells},block) => { for (const cell of cells) add(cell,{problem:'Block',block}); });
+    pieces.forEach(({cells,footprint:[w,h]},owner) => cells.forEach(([x,y],i) => {
+        for (let n = 0; n < w*h; n++) add([x+n%w,y+Math.floor(n/w)],{problem:'Overlap',owner,owner_pylon:cells.length>1 ? i : null});
+    }));
+    lanes?.forEach((row,y) => [...row].forEach((lane,x) => {
+        if (lane !== '.') add([x,y],{problem:'Route',lane:parseInt(lane,36)-1});
+    }));
+    return faults;
+}
+
+const svg = (tag, attributes, ...parts) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for (const [name,value] of Object.entries(attributes)) el.setAttribute(name,value);
+    el.append(...parts);
+    return el;
+};
+// Draw the board. The first `built` additions stand since an earlier round, and
+// `fresh` is the price of the last one while it is new. `faults` comes from
+// survey, and `known` says that it holds the roads' cells too. Return a function
+// that shows marks without drawing the board again. Each mark has:
+//   cell, kind   the cell and its style
+//   reach        the radius of the tower's circle, in cells
+//   note, gap    words beside the cell, and their distance from it
+//   again        true repeats the movement that answers a press
+export function draw(overlay, view, facts, additions, {built = 0, fresh, faults = new Map(), known = false,
+    box = overlay.getBoundingClientRect(), avoid = () => []} = {}) {
     const [cols,rows] = facts.grid;
     const part = document.createDocumentFragment();
     const layout = view.layout(box);
@@ -57,23 +88,26 @@ export function draw(overlay, view, facts, additions, built = 0, box = overlay.g
         part.append(item);
         return item;
     }
-    const [,,dx,dy] = layout.cell(0,0);
-    // Keep the actual course visible under a fine direction guide. The
-    // runner still decides whether a construction footprint is legal.
-    for (const route of facts.paths) {
-        const points = route.map(layout.foot);
-        const ns = 'http://www.w3.org/2000/svg';
-        const svg = document.createElementNS(ns,'svg');
-        svg.setAttribute('width','100%');
-        svg.setAttribute('height','100%');
-        svg.style.position = 'absolute';
-        const line = document.createElementNS(ns,'polyline');
-        line.setAttribute('points',points.join(' '));
-        line.setAttribute('fill','none');
-        line.setAttribute('stroke','#fff4be88');
-        line.setAttribute('stroke-dasharray','4 4');
-        svg.append(line);
-        part.append(svg);
+    const [,,dx,dy] = layout.cell(0,0), routes = facts.paths.map(route => route.map(layout.foot));
+    // A square on each free cell. Without the roads' cells, leave out those under the drawn lines.
+    const board = mark([0,0],'board','',[cols,rows]), taken = new Set(additions.map(({x,y}) => String([x,y])));
+    if (!known) for (const points of routes) points.slice(1).forEach(([x,y],i) => {
+        const [u,v] = points[i], steps = Math.ceil(4*Math.hypot((x-u)/dx,(y-v)/dy));
+        for (let n = 0; n <= steps; n++) taken.add(String(layout.hit(0,0,u+(x-u)*n/steps,v+(y-v)*n/steps)));
+    });
+    if (dx >= 5 && dy >= 5) {
+        const inset = Math.min(3,dx*.1), [w,h] = [dx,dy].map(side => Number((side-2*inset).toFixed(2)));
+        let squares = '';
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+            const cell = String([x,y]);
+            if (!faults.has(cell) && !taken.has(cell))
+                squares += `M${(x*dx+inset).toFixed(2)} ${(y*dy+inset).toFixed(2)}h${w}v${h}h${-w}z`;
+        }
+        board.append(svg('svg',{},svg('path',{d:squares})));
+    }
+    // Keep the actual course visible under a fine direction guide.
+    for (const points of routes) {
+        part.append(svg('svg',{},svg('polyline',{points:points.join(' '),class:'course'})));
         for (const [side,symbol,[x,y]] of [['entry','➤',points[0]],['exit','◆',points.at(-1)]]) {
             const badge = node('span',symbol,'route '+side);
             badge.style.left = x+'px';
@@ -85,13 +119,7 @@ export function draw(overlay, view, facts, additions, built = 0, box = overlay.g
             part.append(badge);
         }
     }
-    if (dx >= 5 && dy >= 5) {
-        for (let i = 0; i <= cols; i++) mark([i,0], 'column', '', [0,rows]);
-        for (let j = 0; j <= rows; j++) mark([0,j], 'row', '', [cols,0]);
-    }
-    for (const point of facts.terrain) mark(point, 'block', '×');
-    for (const block of facts.blocks) for (const point of block.cells)
-        mark(point, 'block', block.clears == null ? '×' : '×' + (block.clears+1));
+    for (const {cells,clears} of facts.blocks) if (clears != null) for (const cell of cells) mark(cell,'block','×' + (clears+1));
     for (const piece of facts.pieces) for (const point of piece.cells)
         mark(point, 'fixed', '', piece.footprint);
     // An authored stationary enemy may have no visible art. Keep the
@@ -107,21 +135,45 @@ export function draw(overlay, view, facts, additions, built = 0, box = overlay.g
         label.style.cssText = 'position:absolute; bottom:100%; color:#ffbf9a; font-size:12px';
         ring.append(label);
     });
-    additions.forEach(({x,y},i) => mark([x,y],i < built ? 'addition built' : 'addition','').append(node('b',i+1)));
+    additions.forEach(({x,y},i) => {
+        const added = mark([x,y],i < built ? 'addition built' : 'addition','');
+        added.append(node('b',i+1));
+        if (fresh === undefined || i !== additions.length-1) return;
+        added.classList.add('fresh');
+        added.append(node('i','−' + fresh));
+    });
+    const hints = node('div',undefined,'hints');
+    part.append(hints);
     overlay.replaceChildren(part);
-    return (point,kind,reach) => {
-        for (const hint of overlay.querySelectorAll('.refused,.aim,.reach')) hint.remove();
-        if (point) {
-            if (reach > 0) {
-                const [x,y] = point;
-                mark([x+.5-reach,y+.5-reach],'reach','',[reach*2,reach*2]);
-            }
-            mark(point,kind,kind === 'refused' ? '!' : '');
-            overlay.append(part);
+
+    // Put the words above the cell, or where nothing covers them.
+    function write({cell:[x,y],kind,note:words,gap = 8,again}) {
+        const [left,top] = layout.cell(x,y), note = node('div',words,again ? 'note again' : 'note');
+        note.dataset.kind = kind;
+        hints.append(note);
+        const w = note.offsetWidth, h = note.offsetHeight, covers = avoid();
+        const middle = left+dx/2-w/2, centre = top+dy/2-h/2;
+        const spots = [[middle,top-gap-h],[middle,top+dy+gap],[left-gap-w,centre],[left+dx+gap,centre]].map(([u,v]) => {
+            const a = Math.max(6,Math.min(box.width-w-6,u)), b = Math.max(6,Math.min(box.height-h-6,v));
+            const on = (l,t,r,d) => Math.max(0,Math.min(a+w,r)-Math.max(a,l)) * Math.max(0,Math.min(b+h,d)-Math.max(b,t));
+            return {a,b,hidden:covers.reduce((sum,c) => sum + on(c.left,c.top,c.left+c.width,c.top+c.height),on(left,top,left+dx,top+dy))};
+        });
+        const {a,b} = spots.reduce((best,spot) => spot.hidden < best.hidden-1 ? spot : best);
+        note.style.left = a + 'px';
+        note.style.top = b + 'px';
+    }
+    return marks => {
+        hints.replaceChildren();
+        for (const {cell:[x,y],kind,reach,again} of marks) {
+            if (reach > 0) mark([x+.5-reach,y+.5-reach],'reach','',[reach*2,reach*2]).dataset.kind = kind;
+            mark([x,y],kind + (again ? ' again' : ''),'');
         }
+        hints.append(part);
+        for (const wanted of marks) if (wanted.note) write(wanted);
     };
 }
 
+// The full reason for the line of text, and the short one for the note at the cell.
 export function reason(p, facts, error) {
     switch (p.problem) {
     case 'Route': return 'This cell touches lane ' + (p.lane+1) + '. Keep the route open.';
@@ -137,6 +189,10 @@ export function reason(p, facts, error) {
     }
     default: return String(error);
     }
+}
+export function brief({problem,owner}, facts) {
+    return {Route:'Enemies walk here',Terrain:'Nothing can stand here',Block:'Something is in the way',
+        Overlap:(facts.pieces[owner]?.name ?? 'A tower') + ' stands here'}[problem] ?? 'No room here';
 }
 
 // Keep a bounded selection even when a pulse reaches a crowd. Event rows

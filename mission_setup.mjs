@@ -2,14 +2,15 @@
 // battle has a clock, and the player can draw any moment of it, so pause,
 // speed, the time slider and restart only change the moment the page asks
 // for. Planning, playing, editing and full screen all share that display.
-import { choices, missions } from './mission_plans.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-import { atRound, loadPlan } from './mission_plan.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-import { createFullScreen, watchPixels } from './full_screen.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-import { gestures } from './gestures.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-import { battleNotes, confirmPlanFacts, draw, indexOffers, node, position, reason, token } from './mission_board.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-import { createRonEditor, messageRows } from './ron_editor.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+import { choices, missions } from './mission_plans.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+import { atRound, loadPlan } from './mission_plan.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+import { backendPolicy, interpreterPreset, openRenderer } from './renderer.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+import { createFullScreen, watchPixels } from './full_screen.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+import { gestures } from './gestures.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+import { battleClock, inspection, maxScale, projection, rates, visibleClock } from './mission_view.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+import { battleNotes, brief, confirmPlanFacts, draw, indexOffers, node, position, reason, survey, token } from './mission_board.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+import { grounds } from './mission_ground.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+import { createRonEditor, messageRows } from './ron_editor.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
 
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const query = new URLSearchParams(location.search);
@@ -59,11 +60,17 @@ export function mount(selections) {
 
     // The display
     let api, stage, canvas, listening, session = 0, restored = -Infinity;
-    let camera = inspection(), shown, framing = 'fit', filled = false, view, native = [0,0], margins;
+    let camera = inspection(), shown, framing = 'fit', view, native = [0,0], margins;
     const share = {page:undefined, full:1};
     let verified = [], pictured = 0;
     // The mission and its plan
-    let key, plan, texts, accepted, fixed, offers, selected, aim, chosen, mark, request;
+    let key, plan, texts, accepted, fixed, offers, selected, chosen, mark, request;
+    let faults, known;          // Cells where no tower can stand, and whether the roads' cells are among them.
+    let aim;                    // The cell in question: {cell, by}, and `told` once its words have been shown.
+    let cursor;                 // Where the arrow keys go on.
+    let past = [];              // The orders before each change of this round, with what Undo then says.
+    let before, bought;         // The last tap on a cell, and the last purchase by touch.
+    let taught = false;         // Someone has placed a tower by touch since the page opened.
     // The battle
     let mode = 'loading', length, state, untold = [], actors, notes, finish, scrubbing = false, resume = false;
     let roundHeld = false;      // This battle has held its round.
@@ -73,33 +80,14 @@ export function mount(selections) {
     let boost = 'idle', hold, spare;
     let editor;
 
-    // A phone held sideways has room for the whole map and the controls beside
-    // it. Fill gives the map the whole screen, as on any other.
-    const beside = () => fullScreen.sideways && !filled;
-    function arrange(next) {
-        filled = false;
-        framing = next;
-        theatre.toggleAttribute('data-beside',beside());
-        look(camera,framing);
-    }
-    function settle(free) {
-        arrange(free ? 'free' : fullScreen.sideways ? 'fit' : 'fill');
-        // On the page the map has the phone's short side. On the smallest phones the controls would leave it less.
-        if (beside() && viewport.clientWidth < theatre.clientHeight-24) fill();
-    }
-    function fill() {
-        filled = true;
-        theatre.toggleAttribute('data-beside',false);
-        look(camera,framing==='free' ? 'free' : 'fill');
-    }
     const fullScreen = createFullScreen(theatre,{
-        open() { settle(camera.pose[0] > 1); },
+        open() { framing = camera.pose[0] > 1 ? 'free' : 'fill'; },
         close() {
             settings(false);
-            arrange(framing==='fill' ? 'fit' : framing);
+            if (framing==='fill') framing = 'fit';
         },
-        faced() { settle(framing==='free'); },
-        busy:() => beside() || mode!=='battle' || !clock.playing || hold || scrubbing || !$('settings').hidden,
+        follows:true,
+        busy:() => mode!=='battle' || !clock.playing || hold || scrubbing || !$('settings').hidden,
         address:() => address(key).href,
     });
     // A line can end only between two of these. There are no enemies yet while planning.
@@ -124,6 +112,7 @@ export function mount(selections) {
             coming = undefined;
         }
         if (planning) planned = performance.now();
+        theatre.toggleAttribute('data-read',false);
         markRounds();
         canvas?.setAttribute('aria-label',planning ?
             'Battlefield. Tap a cell to aim, or use the arrow keys and Enter.' : 'Battle');
@@ -181,7 +170,7 @@ export function mount(selections) {
         }
         // A screen reader hears the next round's report.
         $('goal').setAttribute('aria-live',total ? 'polite' : 'off');
-        text($('scout'),total ? plan.intent : '');
+        text($('scout'),plan?.intent ?? '');
     }
 
     function counters({rounds,enemies,lives}) {
@@ -285,6 +274,11 @@ export function mount(selections) {
         if (edited || !fixed) {
             fixed = {...facts,pieces:facts.pieces.slice(0,count)};
             offers = indexOffers(source.offers,facts.offers);
+            const lanes = source.ground?.[Math.min(source.round,source.ground.length-1)];
+            faults = survey(fixed,lanes);
+            known = Boolean(lanes);
+            // A display that comes back shows the same plan. Undo still works there.
+            if (source!==plan) past = [], cursor = undefined;
         }
         confirmPlanFacts(facts,fixed,input.placements,offers);
         plan = source;
@@ -336,7 +330,8 @@ export function mount(selections) {
         const decoder = new TextDecoder();
         // Another mission may have opened since. Its text stays.
         if (mine === session) texts = Array.from(found,([path,bytes]) => ({path,text:decoder.decode(bytes)}));
-        return atRound(source);
+        // Edited texts have no such table. The player then answers for the roads.
+        return atRound({...source,ground:grounds[key]?.rounds});
     }
 
     function address(plan) {
@@ -353,7 +348,7 @@ export function mount(selections) {
         if (due?.round) parked.set(key,{plan:due,texts});
         else if (plan) parked.delete(key);
         key = next;
-        plan = accepted = fixed = offers = selected = aim = chosen = request = undefined;
+        plan = accepted = fixed = offers = selected = aim = chosen = before = bought = request = undefined;
         length = finish = state = undefined;
         untold = [];
         editor?.dispose();
@@ -362,7 +357,7 @@ export function mount(selections) {
         $('prior').textContent = '';
         clock.pause();
         clock.seek(0);
-        look(inspection(1,.5,.5,camera.aspect),fullScreen.active && !beside() ? 'fill' : 'fit');
+        look(inspection(fullScreen.active ? camera.cover : 1,.5,.5,camera.aspect),fullScreen.active ? 'fill' : 'fit');
         const {title} = menu();
         setMode('loading');
         veil(title,'Preparing the map');
@@ -715,7 +710,7 @@ export function mount(selections) {
         const enemies = fixed.stationary.map(({wave},i) => 'E' + (i+1) +
             (state.fixed[i] !== null ? ' is present.' : ' appears in round ' + (wave+1) + '.'));
         text($('guide'),enemies.join(' ') + ' ' + (locks.length ? 'Locked (dashed) · ' + locks.join(', ') + '. ' : '') +
-            (fixed.blocks.length || fixed.terrain.length ? '× marks obstacles. A number shows when a block clears. ' : '') +
+            'Light squares mark free ground. ' + (fixed.blocks.some(block => block.clears != null) ? '× and a number show when a block clears. ' : '') +
             '➤ Entry · ◆ Exit. Numbers show your towers. Keep the lanes open.');
     }
 
@@ -724,12 +719,14 @@ export function mount(selections) {
         return offer.role + ' Reach ' + detail.range + '.';
     }
 
-    function showPlan(message, kind) {
-        const {placements,remaining,budget} = accepted;
-        text($('balance'),remaining + ' of ' + budget + ' left');
+    function showPlan(message, kind, fresh) {
+        const {placements,remaining,budget} = accepted, focus = document.activeElement;
+        const card = Array.prototype.indexOf.call($('offers').children,focus);
+        $('balance').replaceChildren(remaining,node('span',' of ' + budget + ' left'));
         // Towers from earlier rounds stay where they are.
         const built = plan.standing.length, turn = plan.rounds.length && plan.round+1;
-        $('undo').disabled = $('clear').disabled = placements.length <= built;
+        $('undo').disabled = !past.length;
+        $('clear').disabled = placements.length <= built;
         $('clear').title = built ? 'Remove the towers of this round' : 'Remove every tower';
         $('clear').setAttribute('aria-label',$('clear').title);
         text($('start'),turn ? 'Start round ' + turn : 'Start battle');
@@ -757,18 +754,33 @@ export function mount(selections) {
         $('script').hidden = false;
         $('place').hidden = true;
         say(message ?? hint(),kind);
-        if (shown) lay();
+        if (shown) lay(fresh);
+        // A button that has just gone leaves the keyboard on the map, and a new card takes the place of the old one.
+        if (card >= 0) $('offers').children[card].focus({preventScroll:true});
+        else if (focus?.matches('button') && (!focus.isConnected || focus.disabled || focus.hidden)) canvas?.focus({preventScroll:true});
     }
 
+    // Keep the aim, so that the reach of each tower can be compared in one place.
     function choose(offer) {
+        const kept = aim?.by!=='mouse' && aim;
         selected = offer;
         clearAim();
         showPlan(short(offer) > 0n ? detail(offer.key).name + ' costs ' + offer.price + '. You need ' +
             short(offer) + ' more.' : undefined,short(offer) > 0n ? 'refusal' : undefined);
+        if (kept) point(kept.cell,kept.by);
     }
 
-    // Draw the board for the camera of the picture on the display.
-    function lay() {
+    // What floats over the map, in the overlay's own frame.
+    function floats() {
+        const {left,top} = fullScreen.rect(overlay);
+        return [...document.querySelectorAll('#caption > *,.cluster,#plan')].filter(el => el.checkVisibility()).map(el => {
+            const box = fullScreen.rect(el);
+            return {left:box.left-left,top:box.top-top,width:box.width,height:box.height};
+        });
+    }
+
+    // Draw the board for the camera of the picture on the display. `fresh` is the price of a tower just placed.
+    function lay(fresh) {
         shown = camera;
         const rect = {left:0,top:0,width:viewport.clientWidth,height:viewport.clientHeight};
         const map = camera.rectangle(rect);
@@ -778,18 +790,47 @@ export function mount(selections) {
         if (margins !== beyond) $('margins').style.borderWidth = margins = beyond;
         if (mode!=='plan' || !fixed) return;
         view = projection(fixed,camera);
-        mark = draw(overlay,view,fixed,accepted.placements,plan.standing.length,fullScreen.rect(overlay));
-        if (aim) mark(aim,'aim',detail(selected.key).range/fixed.cell);
-        else if (chosen !== undefined) {
+        mark = draw(overlay,view,fixed,accepted.placements,
+            {built:plan.standing.length,fresh,faults,known,box:fullScreen.rect(overlay),avoid:floats});
+        show();
+    }
+
+    // What would happen to the chosen tower in this cell, as far as the page knows.
+    function verdict(cell) {
+        const fault = faults.get(String(cell));
+        if (fault) return {kind:'refused',note:brief(fault,fixed),line:reason(fault,fixed,fault.error)};
+        const debt = short(selected), {name} = detail(selected.key);
+        if (debt > 0n) return {kind:'dear',note:debt + (debt===1n ? ' more coin needed' : ' more coins needed'),
+            line:name + ' costs ' + selected.price + '. You need ' + debt + ' more.'};
+        return {kind:'aim',note:aim?.by==='touch' && !aim.carried && !taught ? 'Tap again to place' : undefined};
+    }
+
+    // Mark the aim and the tower in question. `again` answers a press with a movement.
+    function show(again) {
+        const marks = [], reach = key => detail(key).range/fixed.cell;
+        if (chosen !== undefined) {
             const {key,x,y} = accepted.placements[chosen];
-            mark([x,y],'aim',detail(key).range/fixed.cell);
+            marks.push({cell:[x,y],kind:'chosen',reach:reach(key)});
         }
+        const {kind,note} = aim ? verdict(aim.cell) : {};
+        if (aim) marks.push({cell:aim.cell,kind:kind==='dear' ? 'aim dear' : kind,reach:kind==='refused' ? 0 : reach(selected.key),
+            note:aim.told ? note : undefined,gap:aim.carried ? 44 : aim.by==='touch' ? 14 : 8,again});
+        mark?.(marks);
+        if (kind) theatre.dataset.aim = kind;
+        else delete theatre.dataset.aim;
     }
 
     function clearAim() {
-        mark?.();
         aim = chosen = undefined;
         $('place').hidden = true;
+        show();
+    }
+    // A mouse that leaves a cell takes its aim along, and not the tower that someone has picked.
+    function unhover() {
+        if (aim?.by!=='mouse') return;
+        if (!aim.told && chosen===undefined) say(hint());
+        aim = undefined;
+        show();
     }
 
     function act(label, fn, main) {
@@ -804,62 +845,105 @@ export function mount(selections) {
         return accepted.placements.findIndex(({x,y}) => x===cell[0] && y===cell[1]);
     }
 
-    function point(cell, touch) {
-        if (same(aim,cell)) return;
-        clearAim();
-        aim = cell;
-        const {name,range} = detail(selected.key), debt = short(selected);
-        mark?.(cell,'aim',range/fixed.cell);
-        const [x,y] = cell;
-        say(name + ' ' + position({x,y}) + ' · ' + (debt > 0n ? 'You need ' + debt + ' more.' :
-            selected.price + ' · ' + -debt + ' left after.' + (touch ? ' Tap again to place it.' : '')),debt > 0n ? 'refusal' : undefined);
-        if (touch && debt <= 0n) act('Place · ' + selected.price,() => place(cell),true);
+    // Aim at a cell and say at once what would happen there. The player is not asked.
+    function point(cell, by, {pressed = false, carried = false} = {}) {
+        // A tower that someone has picked keeps its words and its button while a mouse looks around.
+        const looking = by==='mouse' && !pressed && chosen!==undefined;
+        if (!looking) {
+            chosen = undefined;
+            $('place').hidden = true;
+        }
+        aim = {cell,by,carried,told:pressed || by!=='mouse'};
+        if (by!=='mouse' || pressed) cursor = cell;
+        if (looking) return show();
+        const {kind,line} = verdict(cell), {name} = detail(selected.key), [x,y] = cell, here = name + ' ' + position({x,y}) + ' · ';
+        if (kind==='aim') {
+            say(here + selected.price + ' · ' + -short(selected) + ' left after.' + ({touch:' Tap again to place it.',key:' Press Enter to place it.'}[by] ?? ''));
+            if (by!=='mouse') act('Place · ' + selected.price,() => place(cell,by),true);
+        } else if (kind==='refused') say((by==='key' ? position({x,y}) + ' ' : '') + line,'refusal');
+        else say(pressed ? line : here + 'You need ' + short(selected) + ' more.','refusal');
+        show(pressed && kind!=='aim');
+        if (!pressed || kind==='aim') return;
+        if (kind==='dear') shake($('balance'));
+        if (by==='touch') navigator.vibrate?.(30);
+    }
+    function shake(element) {
+        element.classList.remove('again');
+        void element.offsetWidth;
+        element.classList.add('again');
+    }
+
+    // Place a tower where the aim is, or show again why not.
+    function press(cell, by) {
+        if (verdict(cell).kind==='aim') place(cell,by);
+        else point(cell,by,{pressed:true});
     }
 
     function pick(index) {
         clearAim();
         chosen = index;
         const {key,x,y} = accepted.placements[index];
-        const {offer,detail:{name,range}} = offers.get(key);
-        mark?.([x,y],'aim',range/fixed.cell);
+        const {offer,detail:{name}} = offers.get(key);
+        cursor = [x,y];
+        show();
         if (index < plan.standing.length) return say(name + ' ' + position({x,y}) + ' stays from an earlier round. ' + offer.role);
         say(name + ' ' + position({x,y}) + '. ' + offer.role);
         act('Remove · +' + offer.price,() => dismiss(index));
     }
 
-    function change(tokens, message, cell) {
-        if (mode!=='plan' || !stage) return;
+    // Order these towers. `undone` is what Undo says when it takes this step back.
+    function change(tokens, message, {undone, cell, by} = {}) {
+        if (mode!=='plan' || !stage) return false;
+        const old = accepted.placements.map(token);
         let input;
         try { input = plan.compose(tokens); }
-        catch (error) { return say(String(error.message ?? error),'refusal'); }
+        catch (error) { say(String(error.message ?? error),'refusal'); return false; }
         let report;
         try { report = offer(plan,input,false); }
-        catch (error) { return stopped(error); }
+        catch (error) { stopped(error); return false; }
         if (report.accepted) {
+            if (undone) past.push({tokens:old,undone});
             diagnostics(report.rows);
-            return showPlan(message,'good');
+            showPlan(message,'good',cell && selected.price);
+            return true;
         }
-        const denied = report.rows.find(row => row.type==='setup' && row.placement);
-        clearAim();
-        if (cell) mark?.(cell,'refused');
+        const denied = report.rows.find(row => row.type==='setup' && row.placement)?.placement;
         if (!denied) diagnostics(report.rows,report.error);
-        say(denied ? reason(denied.placement,fixed,report.error) : report.error,'refusal');
+        if (denied && cell) {
+            // The player knows better than the page. Remember its answer.
+            faults.set(String(cell),{...denied,error:report.error});
+            lay();
+            point(cell,by,{pressed:true});
+        } else {
+            clearAim();
+            say(denied ? reason(denied,fixed,report.error) : report.error,'refusal');
+        }
+        return false;
     }
 
-    function place(cell) {
-        if (short(selected) > 0n) return choose(selected);
-        const [x,y] = cell;
-        const {name} = detail(selected.key);
-        change([...accepted.placements.map(token),token({key:selected.key,x,y})],name + ' ' + position({x,y}) + ' placed.',cell);
+    function place(cell, by) {
+        const [x,y] = cell, {name} = detail(selected.key), {price} = selected;
+        cursor = cell;
+        return change([...accepted.placements.map(token),token({key:selected.key,x,y})],name + ' ' + position({x,y}) + ' placed.',
+            {undone:name + ' removed. ' + price + ' refunded.',cell,by});
     }
     function dismiss(index) {
         if (index < plan.standing.length) return;
-        const {key} = accepted.placements[index];
+        const {key} = accepted.placements[index], {name} = detail(key);
         change(accepted.placements.filter((_,i) => i!==index).map(token),
-            detail(key).name + ' removed. ' + offers.get(key).offer.price + ' refunded.');
+            name + ' removed. ' + offers.get(key).offer.price + ' refunded.',{undone:name + ' is back.'});
     }
-    $('undo').onclick = () => dismiss(accepted.placements.length-1);
-    $('clear').onclick = () => change(plan.standing,plan.standing.length ? 'The towers of this round removed.' : 'Every tower removed.');
+    // The mission's name and the marks over the map bring its words back.
+    for (const part of $('caption').querySelectorAll('b,.rounds')) part.onclick = () => theatre.toggleAttribute('data-read');
+    $('undo').onclick = () => {
+        const step = past.pop();
+        if (step && !change(step.tokens,step.undone) && stage) past.push(step);
+    };
+    $('clear').onclick = () => {
+        const gone = accepted.placements.length-plan.standing.length;
+        change(plan.standing,plan.standing.length ? 'The towers of this round removed.' : 'Every tower removed.',
+            {undone:gone===1 ? 'The tower is back.' : 'Your ' + gone + ' towers are back.'});
+    };
 
     // ── Camera, touch and keys ──────────────────────────────────────
     function look(next, kind = 'free') {
@@ -870,18 +954,15 @@ export function mount(selections) {
         text($('scale'),Math.round(scale*100) + '%');
         $('closer').disabled = scale >= maxScale;
         $('wider').disabled = scale <= 1;
-        const fills = scale <= 1 && (beside() || camera.cover >= 1.02);
-        $('frame').hidden = scale <= 1 && !fills && !filled;
-        text($('frame'),fills ? 'Fill' : 'Fit');
-        $('frame').setAttribute('aria-label',fills ? 'Fill the screen' : 'Show the whole map');
+        const whole = scale > 1 || camera.cover < 1.02;
+        $('frame').hidden = scale <= 1 && camera.cover < 1.02;
+        text($('frame'),whole ? 'Fit' : 'Fill');
+        $('frame').setAttribute('aria-label',whole ? 'Show the whole map' : 'Fill the screen');
     }
     const zoom = (factor,u,v) => look(camera.zoom(Math.min(maxScale,Math.max(1,camera.pose[0]*factor)),u,v));
     function reframe(u, v) {
         // One control: the whole map, or the map filling the view.
-        if (camera.pose[0] > 1) {
-            if (filled) arrange('fit');
-            look(inspection(1,.5,.5,camera.aspect),'fit');
-        } else if (beside() && u===undefined) fill();
+        if (camera.pose[0] > 1) look(inspection(1,.5,.5,camera.aspect),'fit');
         else if (camera.cover >= 1.02) look(camera.zoom(camera.cover,u,v),'fill');
         else look(camera.zoom(2,u,v));
     }
@@ -904,50 +985,86 @@ export function mount(selections) {
             move:next => { if (next!==camera) look(next); },
             viewport:box, point:fullScreen.point,
             enabled:() => !hold && (mode==='plan' || mode==='battle'),
-            tap(event,count) {
+            press() {
+                overlay.querySelector('.aim')?.classList.add('held');
+                theatre.toggleAttribute('data-read',mode==='plan');
+            },
+            cancel() { overlay.querySelector('.held')?.classList.remove('held'); },
+            tap(event,count,held) {
                 if (mode==='battle') {
                     if (count===2) {
                         const {left,top,width,height} = box(), {x,y} = fullScreen.point(event);
                         return reframe((x-left)/width,(y-top)/height);
                     }
-                    if (!fullScreen.woke && !beside()) fullScreen.rest();
+                    if (!fullScreen.woke) fullScreen.rest();
                     return;
                 }
-                // The second half of a double click on a button that has just gone.
-                if (event.timeStamp-planned < 400) return;
+                const mouse = event.pointerType==='mouse', first = before, {x,y} = fullScreen.point(event);
+                before = undefined;
+                // The second half of a double click on a button that has just gone, or a click that closed the settings.
+                if (event.timeStamp-planned < 400 || event===closing) return;
+                // Hurried fingers tap on after a purchase, also while the player still works on it.
+                if (!mouse && bought && event.timeStamp < bought.until && Math.hypot(x-bought.x,y-bought.y) <= 24) return;
                 const cell = cellAt(event);
+                // The second of two quick taps often lands beside the first. It means the same cell.
+                if (count===2 && !mouse && first) return buy(first);
                 if (!cell) {
                     clearAim();
                     return say('Choose a cell inside the grid.','refusal');
                 }
                 const own = at(cell);
-                if (own >= 0) return pick(own);
-                if (event.pointerType==='mouse' || same(aim,cell)) return place(cell);
-                point(cell,true);
+                if (own >= 0) return count===2 ? undefined : pick(own);
+                if (mouse) return press(cell,'mouse');
+                // A finger that rested here was about to move the aim.
+                if (same(aim?.cell,cell) && aim.by!=='mouse') return held > 500 ? show() : buy(cell);
+                before = cell;
+                point(cell,'touch',{pressed:true});
+                function buy(cell) {
+                    const count = accepted.placements.length;
+                    press(cell,'touch');
+                    if (accepted.placements.length > count) taught = Boolean(bought = {x,y,until:performance.now()+250});
+                }
             },
             hover(event) {
-                if (mode!=='plan' || chosen !== undefined) return;
+                if (mode!=='plan') return;
                 const cell = cellAt(event);
-                if (cell && at(cell) < 0) point(cell);
-                else clearAim();
+                if (!cell || at(cell) >= 0) unhover();
+                else if (aim?.by!=='mouse' || !same(aim.cell,cell)) point(cell,'mouse');
+            },
+            // A finger near the aim moves it, where the finger has nothing else to do. Lifting buys nothing.
+            grab(event) {
+                if (mode!=='plan' || event.pointerType==='mouse' || aim?.by!=='touch') return;
+                if (![1,-1].every(way => same(camera.pan(way,way).pose,camera.pose))) return;
+                const {left,top,width,height} = box(), {x,y} = fullScreen.point(event);
+                const [u,v,w,h] = view.layout({width,height}).cell(...aim.cell), from = [left+u+w/2,top+v+h/2], {cell:first} = aim;
+                if (Math.hypot(x-from[0],y-from[1]) > 30) return;
+                const go = cell => { if (at(cell) < 0) point(cell,'touch',{carried:true}); };
+                return {
+                    move(dx,dy) {
+                        const cell = view.hit({left,top,width,height},from[0]+dx,from[1]+dy);
+                        if (cell && !same(aim?.cell,cell)) go(cell);
+                    },
+                    drop(kept) { if (aim) point(kept ? aim.cell : first,'touch'); },
+                };
             },
         },signal);
-        canvas.addEventListener('pointerleave',() => { if (mode==='plan' && $('place').hidden) clearAim(); },{signal});
+        canvas.addEventListener('pointerleave',unhover,{signal});
         canvas.addEventListener('keydown',event => {
             if (mode!=='plan' || event.ctrlKey || event.altKey || event.metaKey) return;
             const step = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
             if (step) {
-                const from = aim ?? (chosen !== undefined ? [accepted.placements[chosen].x,accepted.placements[chosen].y] :
-                    fixed.grid.map(n => Math.floor(n/2)));
-                const cell = aim || chosen !== undefined ? from.map((v,i) => Math.max(0,Math.min(fixed.grid[i]-1,v+step[i]))) : from;
+                const cell = cursor ? cursor.map((v,i) => Math.max(0,Math.min(fixed.grid[i]-1,v+step[i]))) :
+                    fixed.grid.map(n => Math.floor(n/2));
                 bring(cell);
                 if (at(cell) >= 0) pick(at(cell));
-                else point(cell,true);
+                else point(cell,'key');
             } else if (event.key==='Enter' || event.key===' ') {
                 if (event.repeat) return;
-                if (aim) place(aim);
+                if (aim) press(aim.cell,'key');
                 else if (chosen !== undefined) dismiss(chosen);
-            } else if (event.key==='Escape' && (aim || chosen !== undefined)) {
+            } else if (event.key==='Escape') {
+                cursor = undefined;
+                if (!aim && chosen===undefined) return;
                 clearAim();
                 event.stopPropagation();
             } else return;
@@ -1035,7 +1152,12 @@ export function mount(selections) {
         fullScreen.show();
     }
     $('gear').onclick = () => settings($('settings').hidden);
-    viewport.addEventListener('pointerdown',() => { if (!$('settings').hidden) settings(false); },true);
+    let closing;    // The press that closed the settings. It does nothing else.
+    viewport.addEventListener('pointerdown',event => {
+        if ($('settings').hidden) return;
+        closing = event;
+        settings(false);
+    },true);
 
     // ── Shaders ─────────────────────────────────────────────────────
     // The gallery's Auto rule. The interpreter draws at once. Where the

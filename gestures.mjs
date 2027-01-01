@@ -1,7 +1,8 @@
 // Mouse, wheel and finger input that moves a camera over a drawing. The visual
 // demo and the missions both use this.
 
-const travel = 6;           // CSS pixels a tap may wander
+// CSS pixels a tap may wander. A fingertip rolls as it lifts.
+const travel = {mouse:6, finger:10};
 const quick = {time:350, distance:24};  // from one tap to the next
 const closest = 16;         // two fingers nearer than this give no usable ratio
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
@@ -27,16 +28,21 @@ const centre = points => ({
 //   point(event)  where the pointer is, as {x,y} in the frame of that rectangle
 //   enabled()   false ends a gesture and ignores input
 //   press(event)       one pointer went down. Exactly one of these follows:
-//   tap(event, count)    it came up in place. The event is the press. count is 2
-//                        for a quick second tap
+//   tap(event, count, held)  it came up in place. The event is the press. count
+//                        is 2 for a quick second tap. held is the time between,
+//                        in milliseconds
 //   cancel()             it cannot become a tap any more
 //   hover(event)       a mouse moved with no button down
+//   grab(event)        one pointer went down. Return {move,drop} to move something
+//                      on the drawing instead of the drawing:
+//     move(dx,dy)      how far it went since it stopped being a tap
+//     drop(kept)       it ended. false when another finger or the page broke it off
 export function gestures(element, options, signal) {
     const {press:pressed = () => {}, tap = () => {}, cancel = () => {}, hover = () => {},
-        enabled = () => true, point = ({clientX:x,clientY:y}) => ({x,y})} = options;
+        grab = () => undefined, enabled = () => true, point = ({clientX:x,clientY:y}) => ({x,y})} = options;
     const contacts = new Set();     // every pointer down on the element
     const fingers = new Map();      // the one or two that steer, by pointer id
-    let press, hold, tapped;
+    let press, hold, tapped, load;
 
     // Steer from the camera and places at the last change of fingers, never
     // from the previous event, so rounding and map edges leave no drift.
@@ -51,9 +57,15 @@ export function gestures(element, options, signal) {
         press = undefined;
         cancel();
     }
+    function unload(kept) {
+        const last = load;
+        load = undefined;
+        if (last?.from) last.drop(kept);
+    }
     function stop() {
         fingers.clear();
         letGo();
+        unload(false);
     }
     function steer() {
         const {camera, box, points, middle} = hold;
@@ -79,15 +91,25 @@ export function gestures(element, options, signal) {
         // may now lie under the finger. Carry on from what is there.
         if (left !== hold.box.left || top !== hold.box.top || !same(options.camera().pose,hold.latest)) {
             letGo();
+            unload(false);
             grip();
         }
         Object.assign(finger,point(e));
-        if (press && distance(press,finger) > travel) letGo();
-        if (!press) steer();
+        if (press && distance(press,finger) > travel[e.pointerType==='mouse' ? 'mouse' : 'finger']) {
+            letGo();
+            if (load) load.from = {...finger};
+        }
+        if (press) return;
+        if (load) load.move(finger.x-load.from.x,finger.y-load.from.y);
+        else steer();
     }
 
     // Two fingers make no tap, also when one stands on a control beside the drawing.
-    window.addEventListener('pointerdown',() => { if (press) letGo(); },{capture:true,signal});
+    window.addEventListener('pointerdown',() => {
+        if (!press) return;
+        letGo();
+        unload(false);
+    },{capture:true,signal});
     element.addEventListener('pointerdown', e => {
         if (e.button !== 0) return;
         // The last release of this mouse went missing.
@@ -97,10 +119,14 @@ export function gestures(element, options, signal) {
         element.setPointerCapture(e.pointerId);
         fingers.set(e.pointerId,point(e));
         const alone = contacts.size === 1 && e.isPrimary;
-        if (!alone) letGo();
+        if (!alone) {
+            letGo();
+            unload(false);
+        }
         grip();
         if (alone) {
             press = {...point(e),event:e};
+            load = grab(e);
             pressed(e);
         }
     },{signal});
@@ -119,7 +145,11 @@ export function gestures(element, options, signal) {
         if (!fingers.has(e.pointerId)) return;
         follow(e);
         if (!fingers.delete(e.pointerId)) return;
-        if (!press) return grip();
+        if (!press) {
+            unload(true);
+            return grip();
+        }
+        load = undefined;
         const spot = {time:e.timeStamp,x:press.x,y:press.y}, {event} = press;
         press = undefined;
         const second = tapped && spot.time-tapped.time <= quick.time && distance(spot,tapped) <= quick.distance;
@@ -128,7 +158,7 @@ export function gestures(element, options, signal) {
         // the drawing itself would show the keyboard's ring around it.
         const focus = document.activeElement;
         if (e.pointerType !== 'mouse' && focus !== element) focus?.blur();
-        tap(event,second ? 2 : 1);
+        tap(event,second ? 2 : 1,e.timeStamp-event.timeStamp);
     },{signal});
     for (const name of ['pointercancel','lostpointercapture']) element.addEventListener(name, e => {
         contacts.delete(e.pointerId);
@@ -183,6 +213,7 @@ export function gestures(element, options, signal) {
     // The browser then cancels its pointer. Refuse that for any other gesture.
     function scrolls(touches) {
         if (!enabled()) return true;
+        if (load) return false;
         const page = document.scrollingElement, camera = options.camera();
         return touches.length === 1 && [1,-1].every(way => same(camera.pan(way,way).pose,camera.pose)) &&
             page.scrollHeight > page.clientHeight && getComputedStyle(page).overflowY !== 'hidden';

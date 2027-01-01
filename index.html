@@ -9,10 +9,10 @@
     <!-- Ask for the scripts and the engine at once. Each would otherwise wait for the one before. -->
     <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=67ff43a991c50935fe482981d37d5e56290fd1fec362bb74ca40590c64b1914b'>
     <link rel='modulepreload' href='./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0'>
-    <link rel='modulepreload' href='./renderer.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./full_screen.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./gestures.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./ron_editor.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
+    <link rel='modulepreload' href='./renderer.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./full_screen.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./gestures.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./ron_editor.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
     <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=67ff43a991c50935fe482981d37d5e56290fd1fec362bb74ca40590c64b1914b'>
     <style>
         :root {
@@ -701,9 +701,9 @@
         }, true);
     </script>
     <script type="module">
-        import { createFullScreen, watchPixels } from './full_screen.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-        import { gestures } from './gestures.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
-        import { createRonEditor, messageRows } from './ron_editor.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c';
+        import { createFullScreen, watchPixels } from './full_screen.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+        import { gestures } from './gestures.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
+        import { createRonEditor, messageRows } from './ron_editor.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed';
 
         // ── Application state ───────────────────────────────────────
 
@@ -1559,7 +1559,7 @@ Visual(
                 // Wasm download or shader pack is needed by the worker.
                 let api;
                 [api, {createLiveRenderer}, renderer, binary] = await Promise.all([
-                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'),
+                    import(bindings.href), import(workerURL.href), import('./renderer.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'),
                     fetch(wasmURL).then(response => {
                         if (!response.ok) throw Error('Wasm HTTP ' + response.status);
                         return response.headers.get('Content-Type')?.startsWith('application/wasm')

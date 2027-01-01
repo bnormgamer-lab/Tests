@@ -35,11 +35,11 @@ const css = `
 //   close()    The stage is back in the page.
 //   busy()     Whether the controls must stay, as while paused.
 //   address()  The page's address, where a page changes it during full screen.
-//   faced()    The stage went sideways or upright. With this the stage also
-//              follows the phone: it covers the screen when a person turns the
-//              phone sideways, and goes back into the page when they turn it upright.
+//   follows    The stage also follows the phone: it covers the screen when a
+//              person turns the phone sideways, and goes back into the page
+//              when they turn it upright.
 export function createFullScreen(stage, {open = () => {}, close = () => {}, busy = () => false,
-    address = () => location.href, faced} = {}) {
+    address = () => location.href, follows = false} = {}) {
     if (!document.getElementById('full-stage-style')) {
         const sheet = document.createElement('style');
         sheet.id = 'full-stage-style';
@@ -57,8 +57,7 @@ export function createFullScreen(stage, {open = () => {}, close = () => {}, busy
     let floating = false;       // The page's own layout covers the window, with an entry in its history.
     let woke = false;           // The last press found the controls at rest.
     let turned = false;         // The page draws the stage sideways on an upright phone.
-    let lying = false;          // The stage was sideways when the page last heard of it.
-    let follows = false;        // The stage opened to be sideways. Turning the phone upright closes it.
+    let sideways = false;       // The stage opened to be sideways. Turning the phone upright closes it.
     let swapping = false;       // The browser gives the stage back to the page's own layout.
     let timer;
 
@@ -76,12 +75,9 @@ export function createFullScreen(stage, {open = () => {}, close = () => {}, busy
         stage.classList.add('idle');
     }
 
-    const sideways = () => Boolean(restore) && (turned || held.matches);
     function face() {
         if (held.matches || !restore) turned = false;
         stage.classList.toggle('turned', turned);
-        const before = lying;
-        return before !== (lying = sideways());
     }
     function float() {
         floating = true;
@@ -138,7 +134,7 @@ export function createFullScreen(stage, {open = () => {}, close = () => {}, busy
     // itself is set to stay upright. Android turns its screen in full screen.
     // An iPhone offers no such thing, so there the page turns the stage.
     async function lie() {
-        follows = true;
+        sideways = true;
         // A stage that the browser already shows alone must first come back from it.
         const native = Boolean(stage.requestFullscreen && screen.orientation?.lock) || document.fullscreenElement === stage;
         turned = !native;
@@ -163,8 +159,7 @@ export function createFullScreen(stage, {open = () => {}, close = () => {}, busy
         }
     }
     function changed() {
-        if (!face()) return;
-        if (restore) faced?.();
+        face();
         show();
     }
     // A person turned the phone sideways. Leave a page alone that shows something else.
@@ -172,13 +167,13 @@ export function createFullScreen(stage, {open = () => {}, close = () => {}, busy
         const typing = document.activeElement?.matches('input:not([type=range], [type=checkbox]), textarea, [contenteditable]');
         const {top, bottom} = stage.getBoundingClientRect();
         if (restore || !touched.matches || typing || bottom <= 0 || top >= innerHeight) return;
-        follows = true;
+        sideways = true;
         void enter({back: false});
     }
-    if (faced) {
+    if (follows) {
         held.addEventListener('change', () => {
             if (held.matches) follow();
-            else if (restore && follows && !turned) return leave();
+            else if (restore && sideways && !turned) return leave();
             changed();
         });
         // Android lets a page have the whole screen without a tap only during
@@ -187,7 +182,7 @@ export function createFullScreen(stage, {open = () => {}, close = () => {}, busy
             if (!/^landscape/.test(screen.orientation?.type) || Math.min(screen.width, screen.height) > 500) return;
             if (Math.max(innerWidth, innerHeight) < long) return;       // Another app has part of the screen.
             if (!restore) follow();
-            else if (follows && !document.fullscreenElement) stage.requestFullscreen?.({navigationUI: 'hide'}).catch(() => {});
+            else if (sideways && !document.fullscreenElement) stage.requestFullscreen?.({navigationUI: 'hide'}).catch(() => {});
         });
     }
 
@@ -202,7 +197,7 @@ export function createFullScreen(stage, {open = () => {}, close = () => {}, busy
     function finish() {
         const back = restore;
         restore = null;
-        floating = turned = follows = false;
+        floating = turned = sideways = false;
         fingers.clear();
         clearTimeout(timer);
         back();
@@ -255,7 +250,6 @@ export function createFullScreen(stage, {open = () => {}, close = () => {}, busy
     return Object.freeze({
         get active() { return Boolean(restore); },
         get woke() { return woke; },
-        get sideways() { return sideways(); },
         get turned() { return turned; },
         enter: () => enter(), lie, leave, show, rest,
         // A pointer and an element's box on the stage as a person sees it, where the page may have turned it.

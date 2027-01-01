@@ -7,17 +7,18 @@
     <title>Plan a battle · Towers</title>
     <link rel="icon" href="data:,">
     <!-- Ask for the scripts and the engine at once. Each would otherwise wait for the one before. -->
-    <link rel='modulepreload' href='./mission_setup.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./mission_plans.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./mission_plan.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./mission_view.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./mission_board.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
+    <link rel='modulepreload' href='./mission_setup.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./mission_plans.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./mission_plan.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./mission_view.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./mission_board.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./mission_ground.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
     <link rel='modulepreload' href='./demos-pkg/towers_demos.js?v=67ff43a991c50935fe482981d37d5e56290fd1fec362bb74ca40590c64b1914b'>
     <link rel='modulepreload' href='./visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0'>
-    <link rel='modulepreload' href='./renderer.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./full_screen.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./gestures.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
-    <link rel='modulepreload' href='./ron_editor.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c'>
+    <link rel='modulepreload' href='./renderer.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./full_screen.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./gestures.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
+    <link rel='modulepreload' href='./ron_editor.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed'>
     <link rel='preload' as='fetch' type='application/wasm' crossorigin href='./demos-pkg/towers_demos_bg.wasm?v=67ff43a991c50935fe482981d37d5e56290fd1fec362bb74ca40590c64b1914b'>
     <style>
         :root {
@@ -116,6 +117,7 @@
         #theatre[data-close] canvas { cursor: grab; }
         #theatre[data-close] canvas:active { cursor: grabbing; }
         #theatre[data-mode=plan] canvas { cursor: crosshair; }
+        #theatre[data-mode=plan]:is([data-aim=refused], [data-aim=dear]) canvas { cursor: not-allowed; }
         #viewport:has(canvas:focus-visible) { box-shadow: 0 0 0 3px #fdd87d; }
 
         #top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: start;
@@ -153,8 +155,13 @@
         #margins { position: absolute; inset: 0; box-sizing: border-box; border: 0 solid #000; pointer-events: none; }
         #overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
         #overlay span { position: absolute; display: grid; place-items: center; line-height: 1; font-weight: 750; }
-        #overlay .row { border-top: 1px solid #d1efed2b; }
-        #overlay .column { border-left: 1px solid #d1efed2b; }
+        #overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; }
+        #overlay .course { stroke: #fff4be88; stroke-dasharray: 4 4; }
+        /* Free ground. It brightens while a tower is refused. */
+        #overlay .board { opacity: .75; transition: opacity .15s; }
+        #overlay .board path { fill: #ffffff2b; stroke: #ffffff59; stroke-width: 1; stroke-linejoin: round; paint-order: stroke; }
+        [data-aim=refused] #overlay .board { opacity: 1; }
+        [data-aim=refused] #overlay .board path { fill: #ffffff66; }
         #overlay .route { translate: -50% -50%; width: 16px; height: 16px; font-size: 13px; border-radius: 50%;
             color: #152321; background: var(--mint); }
         #overlay .exit { background: #ffb399; }
@@ -164,9 +171,31 @@
         #overlay .addition b { position: absolute; right: -4px; bottom: -4px; background: #12332c; color: var(--mint);
             padding: 2px 4px; border-radius: 4px; font-size: 12px; }
         #overlay .built { border-color: #a6efd680; }
-        #overlay .refused { border: 2px solid #ff888b; color: white; background: #8f2537c9; border-radius: 6px; }
-        #overlay .reach { background: #ffda6b17; border-radius: 50%; border: 1px solid #ffd882cc; }
-        #overlay .aim { border: 2px solid #ffda6b; border-radius: 6px; box-shadow: 0 0 0 1px #3b2c13, 0 0 18px #ffda6b66; }
+        /* A tower just placed settles, and its price leaves the purse. */
+        #overlay .fresh { animation: settle .3s cubic-bezier(.2, .8, .3, 1.4); }
+        #overlay .fresh i { position: absolute; bottom: calc(100% + 12px); opacity: 0; color: var(--warm); font: 750 17px/1 system-ui, sans-serif;
+            text-shadow: 0 0 3px #000, 0 1px 3px #000; animation: paid .9s ease-out; }
+        @keyframes settle { from { scale: 1.7; opacity: .2; } }
+        @keyframes paid { from { opacity: 1; translate: 0 8px; } 60% { opacity: 1; } to { opacity: 0; translate: 0 -24px; } }
+        /* What the aim would do: a light frame on free ground, a red cross where no tower can stand, and a dashed one
+           for a tower that costs too much. Each has a shape of its own and a dark edge. */
+        #overlay :is(.aim, .chosen, .refused) { border-radius: 5px; box-shadow: 0 0 0 1.5px #0b1012, inset 0 0 0 1px #0b101280; }
+        #overlay .aim { border: 2px solid #fff; background: #a6efd66b; }
+        #overlay .aim.held { background: #a6efd6e0; }
+        #overlay .dear { border: 2px dashed var(--warm); background: #0b101299; }
+        #overlay .chosen { border: 2px solid #fff; }
+        #overlay .refused { background: #cf2036; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0b1012, 0 0 16px 6px #cf2036b0; }
+        #overlay .refused::before, #overlay .refused::after { content: ''; position: absolute; left: 50%; top: 50%; width: 15px; height: 3px;
+            margin: -1.5px -7.5px; border-radius: 2px; background: #fff; rotate: 45deg; }
+        #overlay .refused::after { rotate: -45deg; }
+        #overlay .reach { border-radius: 50%; border: 1.5px solid #fffbe9; background: #ffffff14; box-shadow: 0 0 0 1.5px #0b101299, inset 0 0 0 1.5px #0b101266; }
+        #overlay .reach[data-kind='aim dear'] { border-style: dashed; border-color: var(--warm); background: none; }
+        #overlay .note { position: absolute; width: max-content; max-width: min(230px, 100% - 12px); padding: 5px 9px; border-radius: 8px;
+            background: #0c1416f2; color: #fff; font: 650 13px/1.25 system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 1.5px #ffffff59, 0 4px 14px #0009; }
+        #overlay .note[data-kind=refused] { box-shadow: 0 0 0 2px #ff6b78, 0 4px 14px #0009; }
+        #overlay .note[data-kind='aim dear'] { color: var(--warm); box-shadow: 0 0 0 1.5px var(--warm), 0 4px 14px #0009; }
+        .again { animation: shake .26s; }
+        @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
         #veil { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center;
             gap: 10px; padding: 20px; text-align: center; background: radial-gradient(circle at 50% 45%, #1b2930, #0b1012 72%); }
@@ -265,11 +294,14 @@
             #theatre:has(#caption .rounds:not([hidden])) #top { display: grid; align-items: center; }
             #theatre:has(#caption .rounds:not([hidden])) #caption { display: contents; }
         }
-        .full #caption b, .full[data-mode=battle] #tally { display: block; }
+        .full #caption b, .full #tally { display: block; }
+        /* There are no enemies yet while planning. The report goes once the player turns to the map. */
+        .full[data-mode=plan] #tally .near, .full[data-mode=plan] .rounds[hidden] ~ #tally span:first-child { display: none; }
+        .full #caption :is(b, .rounds) { pointer-events: auto; cursor: pointer; }
         .full #caption .rounds { display: flex; margin: 5px 0; }
         #caption .rounds li:not(.held, [aria-current]) { background: #11191ccc; }
-        .full .rounds:not([hidden]) ~ #tally, .full[data-mode=plan] #scout { display: block; }
-        .full .rounds:not([hidden]) ~ #tally { color: var(--text); }
+        .full[data-mode=plan]:not([data-read]) #scout:not(:empty) { display: block; }
+        .full #tally { color: var(--text); }
         .full #leave { display: inline-flex; }
         .full #enter { display: none; }
         .full #dock { position: absolute; inset: auto 0 0; gap: 6px; padding: 34px var(--right) var(--bottom) var(--left);
@@ -351,69 +383,30 @@
         }
         /* A low window, such as a phone held sideways. */
         @container stage (orientation: landscape) and (max-height: 500px) {
-            #theatre:not([data-beside]) #status { display: none; }
-            #theatre:not([data-beside]) #offers button { min-height: 44px; padding-block: 3px; }
-            #theatre:not([data-beside]) #offers small { display: none; }
-            #theatre:not([data-beside]) #transport { display: flex; }
-            #theatre:not([data-beside]) #dock { padding-top: 22px; }
+            /* Only the marks and the lives stand over the map. At an aim the note says what matters, and a screen reader the rest. */
+            #theatre[data-aim] #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+            #theatre #status { order: -1; grid-column: 1 / -1; pointer-events: none; font-size: 13px; }
+            #theatre #status:not([data-refusal], [data-good]) { color: var(--text); }
+            #theatre #caption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+            #theatre:has(#caption .rounds:not([hidden])) :is(#caption b, #tally span:first-child) { display: none; }
+            #theatre #caption .rounds { margin: 0; gap: 4px; }
+            #theatre #tally { font-weight: 600; }
+            #theatre :is(#scout, #fps) { flex-basis: 100%; margin: 0; }
+            #theatre #scout { flex: 0 1 auto; }
+            #theatre #offers button { flex-basis: 104px; min-height: 44px; padding: 3px 10px; }
+            #theatre #offers small, #theatre #balance span { display: none; }
+            #theatre #balance::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -1px;
+                border-radius: 50%; background: var(--warm); box-shadow: inset 0 0 0 2px #8a652299; }
+            #theatre #transport { display: flex; }
+            #theatre #dock { padding-top: 22px; }
         }
         /* The towers and the coins share a line where every tower has room in it. */
         @container stage (orientation: landscape) and (max-height: 500px) and (min-width: 660px) {
-            #theatre:not([data-beside]) #plan { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-            #theatre:not([data-beside]) #balance:has(~ #place:not([hidden])) { display: none; }
-        }
-        /* The whole map, and beside it everything that would cover it. */
-        #theatre[data-beside] {
-            --map: min(var(--high) * 1.25, var(--wide) - var(--left) - var(--right) - 252px);
-            display: grid; grid-template: minmax(0, 1fr) auto / var(--map) minmax(240px, 340px); gap: 4px 12px;
-            justify-content: center; box-sizing: border-box; padding-inline: var(--left) var(--right); background: #101719;
-        }
-        #theatre[data-beside] #viewport { position: relative; inset: auto; grid-area: 1 / 1 / -1; width: var(--map); height: calc(var(--map) * .8);
-            align-self: center; }
-        #theatre[data-beside] #top { position: static; grid-area: 1 / 2; display: grid; align-content: start; padding: var(--top) 0 0;
-            overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-        #theatre[data-beside].turned #top { touch-action: pan-x; }
-        #theatre[data-beside] #caption { display: contents; }
-        #theatre[data-beside] #caption b { align-self: center; font-size: 17px; line-height: 1.15; }
-        #theatre[data-beside] #caption .rounds { margin: 4px 0; }
-        #theatre[data-beside] #tally { font-size: 14px; }
-        #theatre[data-beside] #tally span { white-space: nowrap; }
-        #theatre[data-beside][data-mode=plan] #tally .near { display: none; }
-        #theatre[data-beside] #fps { position: absolute; top: 6px; left: calc(var(--left) + 8px); z-index: 1; }
-        #theatre[data-beside] #scout { pointer-events: auto; max-width: none; margin: 2px 0 0; padding: 0; background: none; color: var(--soft); }
-        #theatre[data-beside] .cluster { background: none; }
-        #theatre[data-beside] #dock { position: static; grid-area: 2 / 2; gap: 6px; padding: 0 0 var(--bottom); background: none; }
-        #theatre[data-beside] #status { font-size: 13px; line-height: 1.35; min-height: 2.7em; text-shadow: none; }
-        #theatre[data-beside] #offers { gap: 6px; }
-        #theatre[data-beside] #offers button { flex: 1 0 70px; min-height: 50px; padding: 5px 9px; }
-        #theatre[data-beside] #offers small { display: none; }
-        #theatre[data-beside] #offers .line { flex-wrap: wrap; gap: 0 6px; line-height: 1.25; }
-        #theatre[data-beside] #plan .bar { flex-wrap: wrap; gap: 4px 2px; }
-        #theatre[data-beside] :is(#balance, #start) { flex: 1 0 auto; }
-        #theatre[data-beside] #transport { display: grid; grid-template-columns: auto auto auto 1fr; gap: 0 4px; }
-        #theatre[data-beside] #time { grid-area: 1 / 1 / auto / -1; justify-self: start; }
-        #theatre[data-beside] #seek { grid-area: 2 / 1 / auto / -1; width: 100%; }
-        #theatre[data-beside] #rate { justify-self: end; }
-        /* On a small phone the scout's report needs the place of the name, and on the lowest that of the marks. */
-        @container stage ((max-width: 820px) and (max-height: 440px)) or ((orientation: landscape) and (max-height: 345px)) {
-            #theatre[data-beside][data-mode=plan] #caption b:has(+ .rounds:not([hidden])) { display: none; }
-            #theatre[data-beside][data-mode=plan] .rounds:not([hidden]) ~ #tally { grid-area: name; align-self: center; line-height: 1.3; }
-            #theatre[data-beside][data-mode=plan] :is(#scout, #status) { font-size: 12.5px; line-height: 1.3; }
-            #theatre[data-beside][data-mode=plan] #offers button { min-height: var(--tap); padding: 2px 5px; font-size: 13px; }
-            #theatre[data-beside][data-mode=plan] #dock { gap: 4px; padding-bottom: 6px; }
-            /* The stars stand beside the word. */
-            #theatre #result { padding: 9px 12px; }
-            #theatre #result p { margin: 2px 0 6px; }
-            #theatre #result:has(#stars:not([hidden])) :is(strong, #stars) { display: inline-block; margin: 0 5px; vertical-align: middle; font-size: 24px; }
-        }
-        @container stage (max-width: 760px) and (max-height: 380px) {
-            #theatre[data-beside][data-mode=plan] #caption .rounds { display: none; }
-        }
-        @container stage (max-width: 760px) and (max-height: 345px) {
-            #theatre[data-beside][data-mode=plan] :is(#scout, #status) { font-size: 12px; line-height: 1.25; }
+            #theatre #plan { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+            #theatre #balance:has(~ #place:not([hidden])) { display: none; }
         }
         @media (prefers-reduced-motion: reduce) {
-            * { animation: none !important; transition: none !important; }
+            *, ::before, ::after { animation: none !important; transition: none !important; }
         }
     </style>
 </head>
@@ -554,7 +547,7 @@
     <script type="module">
         const selections = new URL(location.href).searchParams.getAll('plan');
         try {
-            const { mount } = await import('./mission_setup.mjs?v=5aa25275f2badd53a99d088fb09701eb3ab4b5c14374f419e8016a550e761a5c');
+            const { mount } = await import('./mission_setup.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed');
             mount(selections);
         } catch (error) {
             const veil = document.querySelector('#veil');
