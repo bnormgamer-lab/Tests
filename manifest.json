@@ -1,0 +1,15 @@
+{
+  "name": "Towers",
+  "short_name": "Towers",
+  "description": "Plan tower defenses, play eleven missions and explore the shader gallery.",
+  "start_url": "./mission.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101719",
+  "theme_color": "#101719",
+  "icons": [
+    { "src": "./towers-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./towers-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./towers-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
