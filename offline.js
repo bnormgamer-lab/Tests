@@ -1,0 +1,65 @@
+// Generated for one Pages release. The browser stores the worker itself.
+const inventory = {"assets/demo_scenarios/adventurer.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-SLHXHVjqZgX4rUHe7HlIR+RD7Dvb9z7QRXruQtXBvnM=","assets/demo_scenarios/arcane_portal.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-0uNxmEI/JIuGP0Q/HWIXRgaJRBoQ0BfcCRP98rZ4dno=","assets/demo_scenarios/articulated_dragon.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-SzsjuUoo7nqBBUIuc9qHKgj43iP0KZ+AtCfU9Hwys04=","assets/demo_scenarios/centipede.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-p2HEWMRFW56+OEr06DpwdVjCS5rYM5b95LUXadTHMEo=","assets/demo_scenarios/charging_goblin.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-hXFJLdPxzJPHwORAxQjyT/in4N3rx5PCzqAUoEnS91Y=","assets/demo_scenarios/clockwork_eclipse.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-Am/UGZYcnTkypkquCbE2BS8A7T0ayJjutsJCSqXIg6k=","assets/demo_scenarios/curve_composition_demo.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-oBiUpMpzvqS1wBZbrfANWR1RbMH/+fehCsQ0Bknxvto=","assets/demo_scenarios/desert_td.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-YH7dGTflfbpME1DvFs/T+DlltzDrfyB2/L+7Mpo11jQ=","assets/demo_scenarios/enchanted_forest_td.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-610sr9vpQULbiLQtWtdCpEokouVpPSkorFZPTE8o8oQ=","assets/demo_scenarios/federalist_folio.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-ka8zSOig8FRJR1XBXw09dmnSZlhSeHP1HLDeC8u4Teg=","assets/demo_scenarios/field_slider_test.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-N9NSleG7r1D0l8STglA0F7z/3QkEWV+VsbOZ2YjNw9g=","assets/demo_scenarios/flame_wisp.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-mBrtNTaRQLBf53lFxTFqqACCIWg7AUl9mFyL7L9UsdU=","assets/demo_scenarios/forest_scene.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-Hjg66cXJw5PZt4D4uWcZRjtFxoECi8mskUUWNillhSI=","assets/demo_scenarios/instance_spiral.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-jTApiGkXc8EXWS5/RcKWk21pewWrIsOSeyRPsgPMENI=","assets/demo_scenarios/mandelbrot.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-hZwF29YZnvjOwejcEWBTwxdfibgCMmCjeSw7xWrSOVg=","assets/demo_scenarios/manifest.json?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-uMA69thBYlztlOzDdNzjiey+KUjDD3P6XP5gMBpR3Cs=","assets/demo_scenarios/radius_history.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-+DDfvhZP+TLNQ9/31jexoo58WXHdSu2zHwJfMJojWjQ=","assets/demo_scenarios/skeleton_warrior.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-3DMehIY2QQJCtYfDv9IHqEvAnqIvSaBOVU9YoG63/zo=","assets/demo_scenarios/stage_3d_visual_demo.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-tMmdvGIGeepbkEhuqvxJKij74onwxZ0G0/j7GRKpaOY=","assets/demo_scenarios/void_rift.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-iWSbaySVm5RQIBCal6uwvRGOAktEGV2UhCIMNI71sz8=","assets/demo_scenarios/waddling_penguin.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-YU7EWG0ZpUQH1xCjLR8FI/9vC3LWG4gYMspqAsAiKIQ=","assets/demo_scenarios/wolf_runner.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-WYdHW3hKmYuSDgFtes5rMymTC3FYN/ktJczd65xllIw=","assets/demo_scenarios/wolf_runner_phasing.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-Vj0gKZ146tHriLc8TZ6j/WsfXAlOhGnkVQVr+F9IMQ0=","assets/gallery_manifest.json?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-113UL7bsWaw2WZVhnB0p3nAC0TLACLET/bWL4dW/93A=","assets/missions/cabinet/bell.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-1pkpCY6jdbZsgNGWfvB4El1S7O0uuXjlIYLH+HQ24gY=","assets/missions/cabinet/chair.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-oyGYwqMgr6QcgArlLXBb5wMRHpT78KjfLgw0k67fPc4=","assets/missions/cabinet/change.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-Xbzu0GLzJuS2WxMMbU122ZVQmLx81JJQTgbJ27hJlKY=","assets/missions/cabinet/funeral.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-MwCYrkSXtE9RwkkU9wsuUIICIjNpocjDHD4oagyCwYQ=","assets/missions/cabinet/garden.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-pIU2xkgssbbjwhojBAn0H7Ky+ggDuY7ZkeOHkzLnFmg=","assets/missions/cabinet/mask.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-+mr2SSJCFtS5K8fRLdPnvlfrwEDdI2JK2N7pvltVvS8=","assets/missions/cabinet/mill.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-IyzZuO2OEfNHdmYdxvD0OD1KoOIlIDZcdR6qcFY9yrU=","assets/missions/cabinet/post.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-aQdF+sscS3F6ZliKlObTyrIDaPq0giGQLgtsIYHdsHY=","assets/missions/cabinet/stag.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-dD9RPc/cN2J61PTh6L7PLukvxbd1CeOY8a39nGfms+s=","assets/missions/cabinet/thunder.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-EAU9BXIJlcBhtcd/zmmetOl1+qn8WfKfWJ3ns2eqHAY=","assets/missions/crossing.ron?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-f+qDmYO8gO25duFD5sZMR5UwNmd9UQflSOB8JaHJHjU=","assets/tidal_atlas/catalog/bastion.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-RNgpuq1X2wCdxKtlvdDrGBOX0/Sok2Kr6GfF8sPkmCY=","assets/tidal_atlas/catalog/breakwater.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-Zbs9LqwDlN2Mddf3m2oONCqlAtdUx7cEKW3xuB8SSKs=","assets/tidal_atlas/catalog/crane.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-EveiMBenNu+H7V7yZqEbSL1tlWbl6079kF9csXFFW1U=","assets/tidal_atlas/catalog/ember.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-Be6At01hYGSKl+RmyHAwUbFx3cp7hTAUDMoFpiimV4s=","assets/tidal_atlas/catalog/emerald.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-uHww8skWTPAKRS3YAfjES0SfIV5Hk9JakxHhjNSbots=","assets/tidal_atlas/catalog/eventide.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-AzAexw3NT0FbKNgEvra3pa1ZmSbyq45qZq6eytNk6lo=","assets/tidal_atlas/catalog/gallop.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-IO2Su545E3NyjVEV4Kft4uODcg2SW3xS1FoRhGAGRkY=","assets/tidal_atlas/catalog/lanternwake.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-xAxIj7NxHiLvKp7nJYHOM+dMEsM7GnCfVRq9eSPQMWE=","assets/tidal_atlas/catalog/lotus.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-itFIx1AzJRrWDnuDHNmgfQJVxK/pEr4vZrSgv14Mi/c=","assets/tidal_atlas/catalog/millpond.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-i79oXXHJx5/RvgqsTh3EDWHIks7GKwBRhQqv87IMiQM=","assets/tidal_atlas/catalog/pelagia.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-XCPaQomLg4Be3DkIouo4Oqppe7P1bGas3vCkqBgoZSQ=","assets/tidal_atlas/catalog/recurrences.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-SfIOB/nZjSEVc1JSUAxdYjuxCm3wFMNiE5ObTpSPIOY=","assets/tidal_atlas/catalog/rose_window.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-/617VvchDJoXzgRvLQn+WXSVinPZjxu066ULW5PA8B8=","assets/tidal_atlas/catalog/scarab.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-Y/lDeeH5b0KrxPy6EHFixUuHZch0B/u1gni6A0HAZt4=","assets/tidal_atlas/catalog/star_whale.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-T6HeAxZZn6DZGSTAK7xcP1el6nl8yHfoO7N3Pc9ASMQ=","assets/tidal_atlas/catalog/terminal.ron?v=8a6481304ce39489534dc1414974605c73d28aecf9f7e5340ff0293931c91855":"sha256-6hFRmRZBeMCHxn0wUr4Rbo3tcWiTTXF9xU8nxp28ZdQ=","demos-pkg/towers_demos.js?v=67ff43a991c50935fe482981d37d5e56290fd1fec362bb74ca40590c64b1914b":"sha256-8Xuq38ubA6wdNphoyn7RQStCzSQ4nfBxIflkg3jrcwQ=","demos-pkg/towers_demos_bg.wasm?v=67ff43a991c50935fe482981d37d5e56290fd1fec362bb74ca40590c64b1914b":"sha256-3aqCRFm7RmDUyMePh+gUHFJrR7szsaSZGxyYK8+eRic=","full_screen.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-ZJVa2nBDIOmQrM7sNVqSfVF4coLf8zodYkZSPf3kwT8=","gestures.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-C/aAK9QZiQU1dlWDXOJ/SQfAtUI1Mv+oPwdbbslykDs=","index.html":"sha256-nFjkTsA3KnxykPqkQCInQBWrvFclVUIQspHFEn07r90=","mission.html":"sha256-jA3Lg/8w00RLYZuGf0SQlt05tKYXaEcQElpCgyhcBnY=","mission_board.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-R+tybXMcqYBOqXGv+PajNrGijh/mzK6WaA5RNkihWG8=","mission_ground.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-4SD1PGudbebOdcDCgOdroSpwS97tMvF9sRquEsJJc6U=","mission_plan.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-txj/08NxSF9yEe09/fgdXJnt7cR0FiDay07QBkc+JkE=","mission_plans.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-PaFkSYEnkvP5bWP1biB5FEExRhgP0Ix3PqTR2Lskx1U=","mission_setup.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-n2KzwlVjsurALGy7JYdkC1J8y8KpwzvfSv2Fd/KO0T8=","mission_view.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-znBxFWg2+3UmJHwfg8OxDsM39EIXTDhPIkyabsabhNA=","renderer.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-KJ6NTVC+2SCu5aWSzQeuBHIfat145lwDDR6HTno0eVk=","ron_editor.mjs?v=9b3cd77141d516d82e2ff23c2d35eea16ba8b9d46823aec96da18953a1f23eed":"sha256-Mc8HgBw1LmNotvgz9O/QHPsYQ/U9mRURQl1eE5VmQa0=","visual_worker.js?v=bbd719a6d8d2222d17c02a31144766c0117aed34d158eb5639c7fba4965cddb0":"sha256-u9cZptjSIi0XwCoxFEdmwBF67TTRWOtWOcf7pJZc3bA="};
+const release = '6170a29926c4658b451ef45e030c1939d47a7e39d43db0d0b39160b12593182a';
+const scope = self.registration.scope;
+const prefix = 'towers:' + scope + ':';
+const nameForRelease = prefix + release;
+const files = new Map(Object.entries(inventory).map(([path, integrity]) =>
+    [new URL(path, scope).href, integrity]));
+
+let downloading;
+function download(cache) {
+    // One atomic batch. Never take inputs from another release or the HTTP cache.
+    downloading ??= cache.addAll(Array.from(files, ([url, integrity]) =>
+        new Request(url, {integrity, cache:'no-store', mode:'same-origin', redirect:'error'})
+    )).finally(() => { downloading = undefined; });
+    return downloading;
+}
+
+self.addEventListener('install', event => {
+    event.waitUntil(caches.open(nameForRelease).then(download));
+});
+
+// Leave the old worker in control until its last client closes.
+self.addEventListener('activate', event => {
+    event.waitUntil((async () => {
+        await self.clients.claim();
+        for (const name of await caches.keys()) {
+            if (name.startsWith(prefix) && name !== nameForRelease)
+                await caches.delete(name);
+        }
+    })());
+});
+
+self.addEventListener('message', event => {
+    if (event.data !== 'check-offline') return;
+    event.waitUntil((async () => {
+        try {
+            const cache = await caches.open(nameForRelease);
+            const keys = new Set((await cache.keys()).map(request => request.url));
+            // A browser can keep the registration after losing its stored files.
+            // Even a single missing entry requires a new, complete download.
+            const missing = Array.from(files.keys()).some(url => !keys.has(url));
+            if (missing) await download(cache);
+            event.source.postMessage(missing ? 'offline-restored' : 'offline-ready');
+        } catch {
+            event.source.postMessage('offline-unavailable');
+        }
+    })());
+});
+
+self.addEventListener('fetch', event => {
+    const request = event.request;
+    if (request.method !== 'GET' || !request.url.startsWith(scope)) return;
+    let url = request.url;
+    if (request.mode === 'navigate') {
+        // Preserve the address bar (plan, backend, etc.) and serve its page.
+        const path = url.slice(scope.length).split('?')[0];
+        if (path && path !== 'index.html' && path !== 'mission.html') return;
+        url = scope + (path || 'index.html');
+    }
+    if (!files.has(url)) return;
+    // Keep the original response URL for the mission loader and module imports.
+    event.respondWith(caches.match(url, {cacheName:nameForRelease, ignoreVary:true})
+        .catch(() => undefined).then(hit => hit || fetch(request)));
+});

@@ -559,5 +559,53 @@
             retry.onclick = () => location.reload();
         }
     </script>
+<script>
+// Installed only on the two published pages. Never hold up the first scene.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', async () => {
+        const workers = navigator.serviceWorker;
+        const first = !workers.controller;
+        let notice, timer;
+        function show(text) {
+            if (!notice) {
+                notice = document.createElement('div');
+                notice.setAttribute('role', 'status');
+                notice.style.cssText = 'position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));' +
+                    'left:50%;transform:translateX(-50%);z-index:10000;pointer-events:none;' +
+                    'width:max-content;max-width:85vw;background:#101719ee;color:#f6f6ef;' +
+                    'border-radius:8px;padding:8px 14px;font:14px system-ui;text-align:center';
+            }
+            document.body.append(notice);
+            notice.textContent = text;
+            clearTimeout(timer);
+            timer = setTimeout(() => notice.remove(), 4000);
+        }
+        try {
+            const registration = await workers.register('./offline.js', {updateViaCache:'none'});
+            function watch(worker) {
+                if (!worker) return;
+                worker.addEventListener('statechange', () => {
+                    if (worker.state === 'installed' && workers.controller)
+                        show('Update saved. Close all Towers tabs to switch.');
+                    if (worker.state === 'redundant' && !registration.active)
+                        show('Could not save for offline use. Try again online.');
+                });
+            }
+            watch(registration.installing);
+            registration.addEventListener('updatefound', () => watch(registration.installing));
+            workers.addEventListener('message', event => {
+                if (event.source !== registration.active) return;
+                if (event.data === 'offline-restored' || (event.data === 'offline-ready' && first))
+                    show('Available offline');
+                if (event.data === 'offline-unavailable') show('Offline copy unavailable. Try again online.');
+            });
+            const ready = await workers.ready;
+            ready.active.postMessage('check-offline');
+        } catch {
+            // Storage policy must not prevent online play.
+        }
+    }, {once:true});
+}
+</script>
 </body>
 </html>
